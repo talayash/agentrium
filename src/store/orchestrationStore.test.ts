@@ -22,3 +22,11 @@ it('unsticks drafts and finishes cut short by a restart', () => {
   expect(o.drafts?.map((d) => d.phase)).toEqual(['failed', 'collected']);
   expect(o.result?.phase).toBe('failed');
 });
+
+it('fails an orchestration whose planner never got its branch, so it does not wait forever', () => {
+  useOrchestrationStore.setState({ orchestrations: { o1: { ...base, integrationBranch: '', integrationWorktree: '' } } });
+  useOrchestrationStore.getState().markInterrupted();
+  const o = useOrchestrationStore.getState().orchestrations.o1;
+  expect(o.result?.phase).toBe('failed');
+  expect(o.result?.error).toMatch(/Remove it/);
+});

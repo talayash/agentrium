@@ -5,6 +5,8 @@ import { useTerminalStore } from '../store/terminalStore';
 import { toast } from '../store/toastStore';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { createDetachedWindow } from '../lib/tabTransfer';
+import { withoutPlanner } from '../lib/tasks';
+import { orchestrationSessionIds } from '../lib/orchestratorRuntime';
 import { orderTabsPinnedFirst } from '../lib/pinnedTabOrder';
 import { idsToCloseForOthers, idsToCloseForAllButPinned } from '../lib/closeTabActions';
 import { BrandIcon } from './BrandIcon';
@@ -165,7 +167,8 @@ export function SessionCards() {
     createTerminal(
       label, working_directory, claude_args, env_vars,
       color_tag ?? undefined, nickname ?? undefined,
-      undefined, undefined, undefined, undefined, agent, undefined, task,
+      // A duplicate is a plain session: never a second orchestration planner.
+      undefined, undefined, undefined, undefined, agent, undefined, withoutPlanner(task),
     ).catch((err) => {
       toast.error('Duplicate failed', 'Could not start the new session.');
       reportInvokeFailure('create_terminal', err);
@@ -173,6 +176,12 @@ export function SessionCards() {
   };
 
   const openInNewWindow = (id: string) => {
+    // Only the main window answers a planner and tracks its workers, so an
+    // orchestration session moved out would look exited to the planner.
+    if (orchestrationSessionIds().has(id)) {
+      toast.info('Stays in the main window', 'Orchestration sessions (planner, workers, drafters) cannot move to another window.');
+      return;
+    }
     // Spawn the detached window slightly inset from the current one, in
     // physical pixels (Tauri window positions are physical).
     const scale = window.devicePixelRatio || 1;

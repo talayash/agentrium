@@ -157,6 +157,23 @@ export function waitReason(w: OrchestrationWorker, all: OrchestrationWorker[]): 
   return null;
 }
 
+/** A queued worker whose dependency was discarded, failed or removed: it can
+ *  never start, so waiting on it must wake the planner instead of timing out. */
+export function neverStarts(w: OrchestrationWorker | undefined, all: OrchestrationWorker[]): boolean {
+  if (!w || w.phase !== 'queued') return false;
+  return (w.after ?? []).some((dep) => {
+    const d = all.find((x) => x.id === dep);
+    return !d || d.phase === 'discarded' || d.phase === 'failed';
+  });
+}
+
+/** A model name the planner may pick for a worker: letters, digits and
+ *  . _ : / [ ] -, not starting with "-". It becomes a CLI argument value, so
+ *  anything else (spaces, a leading dash) could smuggle in another flag. */
+export function isModelName(m: string): boolean {
+  return m.length <= 100 && /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]*$/.test(m);
+}
+
 /** Queued workers to launch now, oldest first, within the free slots, skipping
  *  any that wait on a dependency or on files a running worker owns. */
 export function nextToStart(workers: OrchestrationWorker[], limit: number): string[] {
@@ -233,6 +250,8 @@ export function spawnBlockReason(o: Orchestration, title: string, brief: string,
   if (!brief.trim()) return 'Give the worker a brief.';
   const unknown = after.filter((id) => !o.workers.some((w) => w.id === id));
   if (unknown.length > 0) return `Unknown worker in after: ${unknown.join(', ')}.`;
+  const dead = after.filter((id) => o.workers.some((w) => w.id === id && (w.phase === 'discarded' || w.phase === 'failed')));
+  if (dead.length > 0) return `${dead.join(', ')} will never merge (discarded or failed), so a worker after it would never start.`;
   return null;
 }
 
@@ -497,7 +516,7 @@ export function finishBlockReason(o: Orchestration): string | null {
 /** Markdown summary written when the run finishes. */
 export function finishSummary(
   o: Orchestration,
-  f: { commitsAhead: number; changedFiles: string[]; qaWinner: string | null },
+  f: { commitsAhead: number; changedFiles: string[]; qaWinner: string | null; qaKept?: string[] },
 ): string {
   const tick = '`';
   const lines = [
@@ -516,6 +535,9 @@ export function finishSummary(
   if (o.workers.length === 0) lines.push('(none)');
   for (const w of o.workers) lines.push(`- ${w.id} ${w.title}: ${w.phase}${w.error ? ` (${w.error})` : ''}`);
   lines.push('', '## QA', f.qaWinner ? `Winner merged: ${f.qaWinner}.` : 'No QA result was merged.');
+  if (f.qaKept?.length) {
+    lines.push(`The QA branches were kept so their fixes are not lost: ${f.qaKept.map((b) => `${tick}${b}${tick}`).join(', ')}.`);
+  }
   lines.push('', `## Files changed (${f.changedFiles.length})`);
   for (const p of f.changedFiles.slice(0, 200)) lines.push(`- ${p}`);
   if (f.changedFiles.length > 200) lines.push(`- ... and ${f.changedFiles.length - 200} more`);

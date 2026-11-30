@@ -10,7 +10,7 @@ import { defaultArgsFor, type AgentKind } from './agents';
 import { reportInvokeFailure } from './errorReporter';
 import {
   DRAFT_FILE, autoAcceptArgs, clampWorkers, defaultWaitTargets, draftsPending, drafterPrompt,
-  finishBlockReason, finishSummary, needsPlanner, nextToStart, nextWorkerId, occupiesSlot, plannerPrompt,
+  finishBlockReason, finishSummary, isModelName, needsPlanner, neverStarts, nextToStart, nextWorkerId, occupiesSlot, plannerPrompt,
   plannerRestartPrompt, plansText, qaBlockReason, qaPrompt, slotsInUse, spawnBlockReason, waitReason, workerBrief,
   waitSecs, workerReport, workerState,
   type Orchestration, type OrchestrationWorker, type PlanDraft, type PlanDrafter, type ProjectSkill, type QaRow,
@@ -206,8 +206,12 @@ async function spawnWorker(o: Orchestration, args: Record<string, unknown>): Pro
   const after = strings(args.after);
   const reason = spawnBlockReason(o, title, brief, after);
   if (reason) throw new Error(reason);
+  const model = str(args.model).trim();
+  if (model && !isModelName(model)) {
+    throw new Error(`"${model}" is not a model name. Use a name like opus, sonnet or gpt-5.1-codex, or omit model for the default.`);
+  }
   const w: OrchestrationWorker = {
-    id: nextWorkerId(o.workers), title, brief, model: str(args.model).trim() || null, phase: 'queued',
+    id: nextWorkerId(o.workers), title, brief, model: model || null, phase: 'queued',
     worktreePath: null, branch: null, error: null, createdAt: new Date().toISOString(),
     ...(files.length ? { files } : {}), ...(after.length ? { after } : {}),
   };
@@ -241,7 +245,8 @@ async function waitForWorkers(o: Orchestration, args: Record<string, unknown>): 
     const now = getOrchestration(o.id);
     if (!now) throw new Error('This orchestration no longer exists in Agentrium.');
     const states = liveWorkerStates(now);
-    const ready = targets.filter((t) => needsPlanner(states[t]) || states[t] === 'merged' || states[t] === 'discarded');
+    const ready = targets.filter((t) => needsPlanner(states[t]) || states[t] === 'merged' || states[t] === 'discarded'
+      || neverStarts(now.workers.find((w) => w.id === t), now.workers));
     if (ready.length > 0) return report(o.id, `Ready: ${ready.join(', ')}`);
     if (Date.now() >= deadline) return report(o.id, `Nothing finished within ${secs}s. Call wait_for_workers again.`);
     await new Promise((r) => setTimeout(r, 1000));
@@ -278,12 +283,15 @@ async function finishWorker(o: Orchestration, args: Record<string, unknown>): Pr
         .catch((err) => {
           throw new Error(`${errorText(err)}\n\n${w.id} stays open. Spawn a follow-up worker that redoes this change on top of the current ${o.integrationBranch} (its brief can point at ${w.branch ?? 'this branch'}), then discard ${w.id}.`);
         });
-      await stopSessionsIn(wt);
+      // The squash is in: record it before any cleanup, so a failed stop or
+      // removal can never leave a merged worker open (and blocking QA).
+      store().patchWorker(o.id, w.id, { phase: 'merged' });
+      // Best effort from here: a leftover session or worktree only costs
+      // resources, and Clean up lists the worktree.
+      await Promise.all(terminalsInWorktree(wt).map((t) => forceStopSession(t).catch(() => {})));
       if (!result.worktree_removed) {
-        // Already merged; a leftover worktree only costs disk and shows in Clean up.
         await finishTask(wt, { kind: 'discard', confirm_unmerged: true }).catch(() => {});
       }
-      store().patchWorker(o.id, w.id, { phase: 'merged' });
     } else {
       await stopSessionsIn(wt);
       await finishTask(wt, { kind: 'discard', confirm_unmerged: true });
@@ -478,6 +486,7 @@ async function runFinish(o: Orchestration, qaWinnerWorktree: string | null): Pro
     await commitLeftovers(o.integrationWorktree, 'Planner changes');
 
     let qaWinner: string | null = null;
+    let qaKept: string[] = [];
     const race = o.qaRaceId ? await getRace(o.qaRaceId).catch(() => null) : null;
     if (race && (race.status === 'running' || race.status === 'judging')) {
       const winner = race.contenders.find((c) => qaWinnerWorktree && samePath(c.worktreePath, qaWinnerWorktree)) ?? null;
@@ -496,8 +505,11 @@ async function runFinish(o: Orchestration, qaWinnerWorktree: string | null): Pro
         await stopSessionsIn(c.worktreePath);
       }
       const ahead = winner ? (await getTaskStatus(winner.worktreePath)).ahead : 0;
+      // Losers of a chosen winner are dropped. With no winner the QA fixes
+      // were never compared, so their branches (leftovers committed above)
+      // are kept for the user; only the worktrees go.
       const discard = (c: RaceContender) => ({
-        worktree_path: c.worktreePath, keep_branch: false, confirm_unmerged: true, confirm_uncommitted: true,
+        worktree_path: c.worktreePath, keep_branch: !winner, confirm_unmerged: true, confirm_uncommitted: true,
       });
       if (winner && ahead > 0) {
         await decideRace({
@@ -510,13 +522,14 @@ async function runFinish(o: Orchestration, qaWinnerWorktree: string | null): Pro
         // No winner, or a winner with nothing to fix: nothing to merge.
         await abandonRace(race.id, race.contenders.map(discard), {});
         if (winner) qaWinner = `${winner.model ?? winner.label} (no changes needed)`;
+        else qaKept = race.contenders.map((c) => c.branch).filter((b): b is string => !!b);
       }
       useRaceStore.getState().upsert(await getRace(race.id));
     }
 
     const status = await getTaskStatus(o.integrationWorktree);
     const done = getOrchestration(id) ?? o;
-    let summary = finishSummary(done, { commitsAhead: status.ahead, changedFiles: status.changed_files, qaWinner });
+    let summary = finishSummary(done, { commitsAhead: status.ahead, changedFiles: status.changed_files, qaWinner, qaKept });
     // Keep the branch, drop the worktree: a branch checked out in a worktree
     // cannot be checked out anywhere else.
     await finishTask(o.integrationWorktree, { kind: 'keep' }).catch((err) => {
@@ -531,9 +544,10 @@ async function runFinish(o: Orchestration, qaWinnerWorktree: string | null): Pro
 
 async function finishTool(o: Orchestration, args: Record<string, unknown>): Promise<string> {
   const pick = str(args.qa_winner).trim().toLowerCase();
+  if (!pick) throw new Error('Give qa_winner: qa1, qa2 or none.');
   const race = o.qaRaceId ? useRaceStore.getState().races[o.qaRaceId] : undefined;
   let winner: string | null = null;
-  if (pick && pick !== 'none') {
+  if (pick !== 'none') {
     const idx = Number(pick.replace(/^qa/, '')) - 1;
     winner = race?.contenders[idx]?.worktreePath ?? null;
     if (!winner) throw new Error(`Unknown QA session: ${pick}. Use qa1, qa2 or none.`);
@@ -550,7 +564,9 @@ async function finishTool(o: Orchestration, args: Record<string, unknown>): Prom
 async function dispatch(c: OrchestratorCall): Promise<string> {
   const o = getOrchestration(c.orchestration_id);
   if (!o) throw new Error('This orchestration no longer exists in Agentrium.');
-  if (!o.integrationBranch) throw new Error('The orchestration is still being set up. Try again in a moment.');
+  if (!o.integrationBranch) {
+    throw new Error(o.result?.error ?? 'The orchestration is still being set up. Try again in a moment.');
+  }
   switch (c.tool) {
     case 'spawn_worker': return spawnWorker(o, c.args);
     case 'list_workers': return report(o.id);
@@ -607,9 +623,29 @@ export function plannerTerminalId(o: Orchestration): string | null {
  *  QA races are listed in Race mode and stopped there. */
 export function liveSessionIds(o: Orchestration): string[] {
   const planner = plannerTerminalId(o);
-  const worktrees = [...o.workers, ...(o.drafts ?? [])].flatMap((x) => (x.worktreePath ? [x.worktreePath] : []));
+  // Only worktrees still in use: a merged or discarded worker's path is
+  // deleted and can be reused by a later task with the same title, whose
+  // sessions are not this orchestration's to stop.
+  const inUse = [
+    ...o.workers.filter((w) => w.phase === 'open'),
+    ...draftsPending(o.drafts),
+    // A failed draft keeps its worktree (no PLAN.md) and is stopped already.
+  ];
+  const worktrees = inUse.flatMap((x) => (x.worktreePath ? [x.worktreePath] : []));
   const others = worktrees.flatMap(terminalsInWorktree);
   return [...new Set(planner ? [planner, ...others] : others)];
+}
+
+/** Terminal ids that belong to a live orchestration (planner, open workers,
+ *  drafters). They must stay in the main window: only it answers the
+ *  planner and sees their state. */
+export function orchestrationSessionIds(): Set<string> {
+  const out = new Set<string>();
+  for (const o of Object.values(store().orchestrations)) {
+    if (o.result?.phase === 'finished') continue;
+    for (const id of liveSessionIds(o)) out.add(id);
+  }
+  return out;
 }
 
 /** Kill a session's whole process tree, then close its tab. */

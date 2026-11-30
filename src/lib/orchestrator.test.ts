@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampWorkers, defaultWaitTargets, isActive, latestActivity, needsPlanner, nextToStart, nextWorkerId, plannerPrompt, plannerRestartPrompt,
   progressCounts, qaBlockReason, qaPrompt, sortForView, spawnBlockReason, workerBrief, workerReport, workerState,
-  drafterPrompt, finishBlockReason, finishSummary, ownedPath, waitReason, waitSecs, autoAcceptArgs,
+  drafterPrompt, finishBlockReason, finishSummary, ownedPath, waitReason, waitSecs, autoAcceptArgs, isModelName, neverStarts,
   type Orchestration, type OrchestrationWorker, type WorkerPhase,
 } from './orchestrator';
 
@@ -270,5 +270,33 @@ describe('auto-accept', () => {
   it('leaves a mode the session args already choose', () => {
     expect(autoAcceptArgs('claude', ['--permission-mode=acceptEdits'])).toEqual([]);
     expect(autoAcceptArgs('codex', ['-a', 'never'])).toEqual([]);
+  });
+});
+
+describe('review fixes', () => {
+  const dep = (id: string, after: string[]): OrchestrationWorker => ({ ...worker(id, 'queued'), after });
+
+  it('wakes the planner for a queued worker whose dependency can never merge', () => {
+    expect(neverStarts(dep('w2', ['w1']), [worker('w1', 'discarded'), dep('w2', ['w1'])])).toBe(true);
+    expect(neverStarts(dep('w2', ['w1']), [worker('w1', 'failed'), dep('w2', ['w1'])])).toBe(true);
+    expect(neverStarts(dep('w2', ['w1']), [worker('w1', 'open'), dep('w2', ['w1'])])).toBe(false);
+    expect(neverStarts(undefined, [])).toBe(false);
+  });
+
+  it('refuses an after that names a discarded or failed worker', () => {
+    const o = orch([worker('w1', 'discarded'), worker('w2', 'failed'), worker('w3', 'open')]);
+    expect(spawnBlockReason(o, 'T', 'B', ['w1'])).toMatch(/never merge/);
+    expect(spawnBlockReason(o, 'T', 'B', ['w2'])).toMatch(/never merge/);
+    expect(spawnBlockReason(o, 'T', 'B', ['w3'])).toBeNull();
+  });
+
+  it('accepts model names and refuses anything that could become another flag', () => {
+    for (const ok of ['opus', 'sonnet', 'gpt-5.1-codex', 'claude-opus-4-5[1m]', 'openai/gpt-5', 'o3']) expect(isModelName(ok)).toBe(true);
+    for (const bad of ['--permission-mode', '-m', 'opus --x', 'a;b', '', 'x'.repeat(101)]) expect(isModelName(bad)).toBe(false);
+  });
+
+  it('names the QA branches it kept when no QA result was merged', () => {
+    const text = finishSummary(orch([]), { commitsAhead: 1, changedFiles: [], qaWinner: null, qaKept: ['agentrium/qa-a'] });
+    expect(text).toContain('`agentrium/qa-a`');
   });
 });

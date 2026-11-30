@@ -1,3 +1,4 @@
+import { getWindowMode } from '../lib/windowMode';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, CheckCircle2, ChevronDown, ChevronRight, Copy, ExternalLink, FileDiff, Flag, GitBranch, GitCommitHorizontal,
@@ -354,8 +355,9 @@ function FinishSection({ o }: { o: Orchestration }) {
   const qaLive = o.qaPhase === 'running' && race && (race.status === 'running' || race.status === 'judging') ? race : null;
 
   const finish = async (winner: string | null, label: string) => {
+    const qaNote = qaLive && !winner ? ' No QA fixes are merged; the QA branches are kept so you can look at them.' : '';
     const ok = await confirmAction(
-      `${label}? Every session of this orchestration is stopped, leftovers are committed and ${o.integrationBranch} is freed so you can check it out.`,
+      `${label}? Every session of this orchestration is stopped, leftovers are committed and ${o.integrationBranch} is freed so you can check it out.${qaNote}`,
       { okLabel: 'Finish' },
     );
     if (!ok) return;
@@ -659,11 +661,20 @@ export function OrchestrationsView() {
   useAttentionStore((s) => s.items);
   useRaceStore((s) => s.seenBusy);
   const now = useTick(15_000);
+  const detached = getWindowMode().mode !== 'main';
 
   const list = useMemo(
     () => Object.values(orchestrations).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [orchestrations],
   );
+  if (detached) {
+    return (
+      <div className="h-full flex items-center justify-center bg-elevation-0">
+        <EmptyState icon={<Workflow size={28} />} title="Orchestrations run in the main window"
+          description="The main Agentrium window answers the planner and runs its workers. Open Orchestrations there." />
+      </div>
+    );
+  }
   if (list.length === 0) {
     return (
       <div className="h-full flex items-center justify-center bg-elevation-0">

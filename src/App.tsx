@@ -1174,7 +1174,8 @@ function App() {
             {worktreeModalOpen && <WorktreeModal />}
             {newTaskModalOpen && <NewTaskModal key="new-task" />}
             {newRaceModalOpen && <NewRaceModal key="new-race" />}
-            {orchestrateModalOpen && <OrchestrateModal key="orchestrate" />}
+            {/* Orchestrations run in the main window only (it answers the planner). */}
+            {orchestrateModalOpen && !isDetached && <OrchestrateModal key="orchestrate" />}
             {decideRaceId && <RaceDecideDialog key={`decide-${decideRaceId}`} />}
             {finishTaskTerminalId && <FinishTaskDialog key={`finish-${finishTaskTerminalId}`} />}
             {pushModalOpen && <PushModal />}
