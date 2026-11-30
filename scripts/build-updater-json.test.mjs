@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildUpdaterJson, expectedPlatforms } from './build-updater-json.mjs';
+import { buildUpdaterJson, expectedPlatforms, notesFromChangelog } from './build-updater-json.mjs';
 
 // The real v1.38.0 asset list, as tauri-action uploaded it.
 const ASSETS_1_38_0 = [
@@ -69,4 +69,26 @@ test('refuses an artifact whose signature file is empty', () => {
 
 test('versioned windows artifact names follow the version', () => {
   assert.equal(expectedPlatforms('2.0.1')['windows-x86_64-nsis'], 'Agentrium_2.0.1_x64-setup.exe');
+});
+
+const CHANGELOG = [
+  {
+    version: '1.43.0',
+    features: [
+      { title: 'Fix bugs & performance' },
+      { title: 'Code editor loads reliably in drawers', description: 'The drawers now load the editor.' },
+    ],
+  },
+  { version: '1.42.9', features: [{ title: 'Older' }] },
+];
+
+test('notes are one bullet per changelog feature, description appended', () => {
+  assert.equal(
+    notesFromChangelog(CHANGELOG, '1.43.0'),
+    '- Fix bugs & performance\n- Code editor loads reliably in drawers: The drawers now load the editor.',
+  );
+});
+
+test('notes are empty when the version has no changelog entry', () => {
+  assert.equal(notesFromChangelog(CHANGELOG, '9.9.9'), '');
 });
