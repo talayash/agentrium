@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Terminal, FolderTree, History, Plus, ChevronsRight, ChevronsLeft, ChevronDown, Settings, GitBranch, Flag, UserCog } from 'lucide-react';
+import { Terminal, FolderTree, History, Plus, ChevronsRight, ChevronsLeft, ChevronDown, Settings, GitBranch, Flag, UserCog, Workflow, LayoutList } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import type { SidebarNav } from '../store/appStore';
@@ -7,6 +7,7 @@ import { FileTreePanel } from './FileTreePanel';
 import { SessionsPanel } from './SessionsPanel';
 import { SessionCards } from './SessionCards';
 import { RaceSidebarGroups } from './RaceSidebarGroups';
+import { OrchestrationSidebarGroups } from './OrchestrationSidebarGroups';
 import { RaceHistory } from './RaceHistory';
 import { useTerminalStore } from '../store/terminalStore';
 import { IconTile } from './ui/IconTile';
@@ -42,6 +43,8 @@ export function Sidebar() {
   const openNewTerminalModal = useAppStore((s) => s.openNewTerminalModal);
   const openNewTaskModal = useAppStore((s) => s.openNewTaskModal);
   const openNewRaceModal = useAppStore((s) => s.openNewRaceModal);
+  const openOrchestrateModal = useAppStore((s) => s.openOrchestrateModal);
+  const openOrchestrationsTab = useAppStore((s) => s.openOrchestrationsTab);
   const sessionFilter = useAppStore((s) => s.sessionFilter);
   const setSessionFilter = useAppStore((s) => s.setSessionFilter);
   const taskCount = useTerminalStore((s) => {
@@ -166,6 +169,7 @@ export function Sidebar() {
                 ))}
               </div>
             </div>
+            <OrchestrationSidebarGroups />
             <RaceSidebarGroups />
             <SessionCards />
           </>
@@ -196,6 +200,8 @@ export function Sidebar() {
           onNewSession={openNewTerminalModal}
           onNewTask={openNewTaskModal}
           onNewRace={openNewRaceModal}
+          onNewOrchestration={openOrchestrateModal}
+          onShowOrchestrations={() => openOrchestrationsTab()}
         />
         <Tooltip label="Profiles">
           <button
@@ -229,6 +235,8 @@ interface SplitProps {
   onNewSession: () => void;
   onNewTask: () => void;
   onNewRace: () => void;
+  onNewOrchestration: () => void;
+  onShowOrchestrations: () => void;
 }
 
 /**
@@ -237,7 +245,7 @@ interface SplitProps {
  * trap hands focus back to the button on close, and an Enter meant for the new
  * terminal re-clicks it and reopens the modal (#58).
  */
-function NewSessionSplitButton({ onNewSession, onNewTask, onNewRace }: SplitProps) {
+function NewSessionSplitButton({ onNewSession, onNewTask, onNewRace, onNewOrchestration, onShowOrchestrations }: SplitProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -277,6 +285,14 @@ function NewSessionSplitButton({ onNewSession, onNewTask, onNewRace }: SplitProp
             <IconTile icon={Flag} tone="orange" size={18} />
             Race
             <kbd className="split-menu-kbd ml-auto pl-2 text-[10px] font-mono text-text-tertiary">Ctrl+Shift+R</kbd>
+          </button>
+          <button role="menuitem" aria-label="New Orchestration" onClick={(e) => pick(e, onNewOrchestration)} className={itemClass}>
+            <IconTile icon={Workflow} tone="blue" size={18} />
+            Orchestration
+          </button>
+          <button role="menuitem" aria-label="Show Orchestrations" onClick={(e) => pick(e, onShowOrchestrations)} className={itemClass}>
+            <IconTile icon={LayoutList} tone="gray" size={18} />
+            All orchestrations
           </button>
         </div>
       )}

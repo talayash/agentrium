@@ -187,7 +187,7 @@ export function sessionAttentionFor(terminalId: string | undefined, items: Atten
 }
 
 export function contenderStateFor(
-  c: RaceContender,
+  c: Pick<RaceContender, 'worktreePath'>,
   terminals: Map<string, TerminalInstance>,
   terminalStates: Map<string, import('../lib/terminalState').SessionState>,
   items: AttentionItem[],

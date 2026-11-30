@@ -4,7 +4,7 @@ import { sessionDisplayName } from './sessionContext';
 import { useTerminalStore } from '../store/terminalStore';
 import { useAppStore } from '../store/appStore';
 import { useAgentRegistryStore } from '../store/agentRegistryStore';
-import { launchTask } from './tasks';
+import { launchTask, withoutPlanner } from './tasks';
 import { handoffLatestText, handoffTaskText } from './sessionNarrative';
 
 export interface HandoffChanges {
@@ -69,7 +69,7 @@ export async function launchHandoff(sourceId: string, agent: AgentKind, brief: s
       defaultArgsFor(agent, app.defaultAgentArgs), {},
       undefined, undefined, undefined, undefined, false, undefined, agent,
       useAgentRegistryStore.getState().defaultBindingsFor(agent),
-      sourceTask,
+      withoutPlanner(sourceTask),
     );
   }
   // Stage text in the prompt editor: a new CLI may still be showing a trust or

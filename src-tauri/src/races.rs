@@ -419,6 +419,7 @@ pub async fn start_race_impl(req: &StartRaceRequest) -> Result<(Race, Vec<TaskIn
             worktree_path: wt,
             repo_path: repo_str.clone(),
             race_id: Some(race_id.clone()),
+            planner_of: None,
         });
     }
 
@@ -779,7 +780,7 @@ impl Drop for CheckJob {
 
 /// Kill the process and everything it started. Scoped to this PID (Windows:
 /// its process tree; Unix: its process group), never by image name.
-fn kill_tree(pid: u32) {
+pub(crate) fn kill_tree(pid: u32) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -340,10 +340,29 @@ fn configure_agent_environment(
     // still opt into native scrollback with a profile env value of
     // `CLAUDE_CODE_NO_FLICKER=0`, and terminalScrollbar.ts hides its thumb
     // while an alternate-screen application owns the history.
+    for key in PARENT_SESSION_VARS {
+        cmd.env_remove(key);
+    }
     for (key, value) in env_vars {
         cmd.env(key, value);
     }
 }
+
+/// Set by a Claude Code session on its tool shells. An Agentrium started from
+/// one (`npm run tauri dev` inside Claude Code) passed them on, so every agent
+/// ran as that session's child: no transcript under `~/.claude/projects`, and
+/// restore's `--continue` then found nothing to reopen.
+const PARENT_SESSION_VARS: &[&str] = &[
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_PID",
+];
 
 /// The bits `create_terminal` injects to open a prior conversation for a
 /// given agent. `subcommand` is prepended as the first positional (Codex
@@ -593,6 +612,9 @@ impl TerminalManager {
         // PreToolUse hook (pending AskUserQuestion), or None when it failed
         // to start. Claude terminals only.
         question_hook_port: Option<u16>,
+        // Orchestrate mode: (orchestration id, receiver port) when this
+        // terminal is a planner. Claude terminals only.
+        planner: Option<(String, u16)>,
     ) -> Result<TerminalConfig, String> {
         let claude_args = split_flag_value_lines(claude_args);
         // Validate claude_args: reject any argument containing shell
@@ -688,6 +710,15 @@ impl TerminalManager {
         // file if this spawn fails before the terminal is registered.
         let hook_guard = question_hook_port_for(&spec.kind, &claude_args, question_hook_port)
             .and_then(|port| crate::question_hook::prepare(&id, port))
+            .map(|(args, guard)| {
+                spawn_args.extend(args);
+                guard
+            });
+        // Planner: `--mcp-config=<private file>` plus the tools' pre-approval,
+        // before the positional prompt (`orchestrator.rs` explains the `=`).
+        let planner_guard = planner
+            .filter(|_| spec.kind == crate::config::AgentKind::Claude)
+            .and_then(|(orchestration_id, port)| crate::orchestrator::prepare(&id, &orchestration_id, port))
             .map(|(args, guard)| {
                 spawn_args.extend(args);
                 guard
@@ -925,6 +956,9 @@ impl TerminalManager {
         );
         if let Some(guard) = hook_guard {
             guard.disarm(); // registered: close / exit revokes from here on
+        }
+        if let Some(guard) = planner_guard {
+            guard.disarm(); // same: close / exit revoke the planner
         }
 
         Ok(config)
@@ -1293,6 +1327,17 @@ impl TerminalManager {
         Ok(())
     }
 
+    /// PID of the session's top process (the shell wrapping the agent), only
+    /// while it is still running: once it exited (and may have been reaped)
+    /// the PID can belong to an unrelated process, which must never be killed.
+    pub fn live_process_id(&mut self, id: &str) -> Option<u32> {
+        let terminal = self.terminals.get_mut(id)?;
+        match terminal.child.try_wait() {
+            Ok(None) => terminal.child.process_id(),
+            _ => None,
+        }
+    }
+
     pub fn close_all(&mut self) {
         // Kill every child so their reader threads unblock, move each to a
         // reaper, and clear. On app shutdown the reapers race the process
@@ -1489,6 +1534,19 @@ mod tests {
         other.env_remove("CLAUDE_CODE_NO_FLICKER");
         configure_agent_environment(&mut other, &codex_spec, &HashMap::new());
         assert!(other.get_env("CLAUDE_CODE_NO_FLICKER").is_none());
+    }
+
+    #[test]
+    fn agents_never_inherit_a_parent_claude_session() {
+        let spec = crate::agents::builtin_spec(&crate::config::AgentKind::Claude).unwrap();
+        let mut cmd = CommandBuilder::new("claude");
+        cmd.env("CLAUDE_CODE_CHILD_SESSION", "1");
+        cmd.env("CLAUDECODE", "1");
+        cmd.env("PATH_KEEP", "x");
+        configure_agent_environment(&mut cmd, &spec, &HashMap::new());
+        assert!(cmd.get_env("CLAUDE_CODE_CHILD_SESSION").is_none());
+        assert!(cmd.get_env("CLAUDECODE").is_none());
+        assert_eq!(cmd.get_env("PATH_KEEP"), Some(std::ffi::OsStr::new("x")));
     }
 
     /// Writer that fails every write the way a dead ConPTY pipe does on
@@ -1723,6 +1781,7 @@ mod tests {
                 None,
                 None,
                 false,
+                None,
                 None,
             )
             .unwrap_err();

@@ -42,6 +42,9 @@ export type GridLayout = '1x1' | '1x2' | '2x1' | '2x2' | '1x3' | '3x1' | '2x3' |
 
 export type SplitOrientation = 'horizontal' | 'vertical';
 
+/** Path of the single Orchestrations view tab. */
+export const ORCHESTRATIONS_TAB = 'orchestrations:';
+
 export interface FileTabState {
   path: string;
   content: string;
@@ -52,7 +55,8 @@ export interface FileTabState {
   // 'edit' → plain Monaco editor. 'diff' → Monaco DiffEditor showing HEAD vs working copy.
   // 'race' → not a file: the Race compare view for race `path` = race:<id>
   // (`content` holds the tab title). Never read from or written to disk.
-  mode: 'edit' | 'diff' | 'race';
+  /** 'race' and 'orchestrations' are view tabs, not files. */
+  mode: 'edit' | 'diff' | 'race' | 'orchestrations';
   // HEAD version, used as the "original" side in diff mode. Empty string for
   // new/untracked files. Always present so the user can toggle into diff mode.
   headContent: string;
@@ -221,6 +225,10 @@ interface AppState {
   newRaceRepoPath: string | null;
   /** Prompt carried over from the New Task modal's Race toggle. */
   newRacePrompt: string | null;
+  /** Orchestrate mode: the New Orchestration dialog. */
+  orchestrateModalOpen: boolean;
+  /** Orchestration shown in the Orchestrations tab. */
+  selectedOrchestrationId: string | null;
   /** Race whose Pick winner / Abandon dialog is open. */
   decideRaceId: string | null;
   decideRaceMode: 'decide' | 'abandon';
@@ -459,6 +467,11 @@ interface AppState {
   closeNewTaskModal: () => void;
   openNewRaceModal: (repoPath?: string | null, prompt?: string | null) => void;
   closeNewRaceModal: () => void;
+  openOrchestrateModal: () => void;
+  closeOrchestrateModal: () => void;
+  /** Open (or focus) the Orchestrations tab, optionally on one orchestration. */
+  openOrchestrationsTab: (selectId?: string) => void;
+  selectOrchestration: (id: string | null) => void;
   setRaceCheckCommand: (repoPath: string, command: string) => void;
   setRaceCheckTimeoutMin: (minutes: number) => void;
   /** Open (or focus) the Race compare tab. */
@@ -732,6 +745,8 @@ export const useAppStore = create<AppState>()(
       newRaceModalOpen: false,
       newRaceRepoPath: null,
       newRacePrompt: null,
+      orchestrateModalOpen: false,
+      selectedOrchestrationId: null,
       decideRaceId: null,
       decideRaceMode: 'decide' as const,
       newTaskModalOpen: false,
@@ -974,6 +989,23 @@ export const useAppStore = create<AppState>()(
       closeNewTaskModal: () => set({ newTaskModalOpen: false, newTaskRepoPath: null }),
       openNewRaceModal: (repoPath, prompt) => set({ newRaceModalOpen: true, newRaceRepoPath: repoPath ?? null, newRacePrompt: prompt ?? null }),
       closeNewRaceModal: () => set({ newRaceModalOpen: false, newRaceRepoPath: null, newRacePrompt: null }),
+      openOrchestrateModal: () => set({ orchestrateModalOpen: true }),
+      closeOrchestrateModal: () => set({ orchestrateModalOpen: false }),
+      openOrchestrationsTab: (selectId) => set((state) => {
+        const path = ORCHESTRATIONS_TAB;
+        const selected = selectId ?? state.selectedOrchestrationId;
+        if (state.openFiles.some((t) => t.path === path)) return { activeFilePath: path, selectedOrchestrationId: selected };
+        return {
+          openFiles: [...state.openFiles, {
+            path, content: 'Orchestrations', original: 'Orchestrations', loading: false, saving: false, error: null,
+            mode: 'orchestrations' as const, headContent: '', repoRoot: null, relativePath: null,
+          }],
+          activeFilePath: path,
+          selectedOrchestrationId: selected,
+          gridMode: false,
+        };
+      }),
+      selectOrchestration: (id) => set({ selectedOrchestrationId: id }),
       setRaceCheckCommand: (repoPath, command) => set((state) => {
         const next = { ...state.raceCheckCommands };
         if (command.trim()) next[repoPath] = command.trim();

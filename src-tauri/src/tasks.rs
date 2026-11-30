@@ -42,6 +42,11 @@ pub struct TaskInfo {
     /// Set when the task is one contender of a race (see `races.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub race_id: Option<String>,
+    /// Orchestration id when this task's terminal is its planner: a Claude
+    /// spawn then gets the orchestrator MCP server (`orchestrator.rs`). Rides
+    /// along with the task on restore, so a restored planner is re-armed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planner_of: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -627,6 +632,7 @@ pub async fn start_task_impl(
         worktree_path: wt_str.clone(),
         repo_path: repo_str.clone(),
         race_id: None,
+        planner_of: None,
     };
     Ok((
         StartTaskResult {
@@ -1100,6 +1106,39 @@ pub async fn commit_task_changes(
     .await
 }
 
+/// A bare file name at a worktree root: no separators, no `..`, no Windows
+/// stream or drive syntax.
+fn is_root_file_name(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', ':'])
+}
+
+/// Read a small UTF-8 file at the root of a registered task worktree (a plan
+/// drafter's PLAN.md), whether or not a session is still open there. Symlinks
+/// are refused so a worktree cannot point it elsewhere.
+#[command]
+pub async fn read_task_file(
+    state: State<'_, AppState>,
+    worktree_path: String,
+    name: String,
+) -> Result<String, String> {
+    wrap_cmd("read_task_file", async move {
+        if !is_root_file_name(&name) {
+            return Err(user_err("Only a file at the worktree root can be read."));
+        }
+        let task = registered_task(&state, &worktree_path).await?;
+        let path = PathBuf::from(&task.worktree_path).join(&name);
+        let meta = tokio::fs::symlink_metadata(&path)
+            .await
+            .map_err(|e| user_err(format!("{name}: {e}")))?;
+        if !meta.is_file() || meta.len() > 1024 * 1024 {
+            return Err(user_err(format!("{name} is not a regular file under 1 MB.")));
+        }
+        let bytes = tokio::fs::read(&path).await.map_err(|e| user_err(format!("{name}: {e}")))?;
+        String::from_utf8(bytes).map_err(|_| user_err(format!("{name} is not UTF-8 text.")))
+    })
+    .await
+}
+
 #[command]
 pub async fn finish_task(
     state: State<'_, AppState>,
@@ -1190,6 +1229,14 @@ pub async fn prune_task_worktrees(state: State<'_, AppState>) -> Result<u32, Str
 mod tests {
     use super::*;
     use std::process::Command;
+
+    #[test]
+    fn task_file_reads_only_bare_root_names() {
+        assert!(is_root_file_name("PLAN.md"));
+        for bad in ["", ".", "..", "../x", "a/b", "a\\b", "C:x", "PLAN.md:stream"] {
+            assert!(!is_root_file_name(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn slugify_basic_and_edge_cases() {

@@ -17,6 +17,9 @@ export interface TaskInfo {
   repoPath: string;
   /** Set when the task is one contender of a race (`races.rs`). */
   raceId?: string | null;
+  /** Orchestration id when this task's terminal is its planner: the backend
+   *  then gives the Claude spawn the orchestrator MCP server. */
+  plannerOf?: string | null;
 }
 
 export interface StartTaskResult {
@@ -68,6 +71,14 @@ export function setupFilesFor(repoPath: string, perRepo: Record<string, string[]
 
 /** Restored rows come from SQLite JSON written by any past build; accept only
  *  a complete task so a truncated row can't produce a half-task terminal. */
+/** The task for a session copied from another (fork, handoff): same worktree,
+ *  but never the planner link, which would hand it the orchestrator tools. */
+export function withoutPlanner(task: TaskInfo | null | undefined): TaskInfo | null {
+  if (!task) return null;
+  const { plannerOf: _planner, ...rest } = task;
+  return rest;
+}
+
 export function normalizeTask(raw: unknown): TaskInfo | null {
   if (!raw || typeof raw !== 'object') return null;
   const t = raw as Record<string, unknown>;
@@ -76,6 +87,7 @@ export function normalizeTask(raw: unknown): TaskInfo | null {
   const task: TaskInfo = { title: t.title as string, branch: t.branch as string, baseBranch: t.baseBranch as string,
     worktreePath: t.worktreePath as string, repoPath: t.repoPath as string };
   if (typeof t.raceId === 'string' && t.raceId) task.raceId = t.raceId;
+  if (typeof t.plannerOf === 'string' && t.plannerOf) task.plannerOf = t.plannerOf;
   return task;
 }
 
@@ -207,6 +219,8 @@ export interface LaunchTaskParams extends StartTaskParams {
   setupRunId?: string;
   /** Reports 'worktree' -> 'setup' -> 'agent' as the launch progresses. */
   onPhase?: (phase: LaunchPhase) => void;
+  /** Orchestrate mode: launch this task's terminal as that orchestration's planner. */
+  plannerOf?: string;
 }
 
 /** Whether an agent can receive a prompt at spawn (argv / prompt file) or
@@ -236,6 +250,7 @@ export async function launchTask(p: LaunchTaskParams): Promise<string> {
   p.onPhase?.('worktree');
   const result = await startTask(p);
   const task = taskFromStart(p.title, result);
+  if (p.plannerOf) task.plannerOf = p.plannerOf;
   p.onPhase?.('setup');
   const setup = await runTaskSetup(task.worktreePath, p.setupRunId ?? crypto.randomUUID()).catch(async (err) => {
     await discardFreshTask(task.worktreePath);

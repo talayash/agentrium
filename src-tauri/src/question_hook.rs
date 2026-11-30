@@ -105,7 +105,7 @@ pub fn is_hook_route(url: &str) -> bool {
     url.split('?').next() == Some(ROUTE)
 }
 
-fn query_param<'a>(url: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn query_param<'a>(url: &'a str, key: &str) -> Option<&'a str> {
     let (_, query) = url.split_once('?')?;
     query.split('&').find_map(|pair| match pair.split_once('=') {
         Some((k, v)) if k == key => Some(v),
@@ -115,7 +115,7 @@ fn query_param<'a>(url: &'a str, key: &str) -> Option<&'a str> {
 
 /// Comparison that does not stop at the first differing byte, so the token
 /// is not leaked through timing.
-fn token_matches(expected: &str, given: &str) -> bool {
+pub(crate) fn token_matches(expected: &str, given: &str) -> bool {
     let (a, b) = (expected.as_bytes(), given.as_bytes());
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -184,7 +184,7 @@ pub fn settings_json(port: u16, terminal_id: &str, token: &str) -> Value {
 /// Per-user folder for hook settings files: the app data dir (same
 /// per-instance naming as the database), never the shared temp dir, since
 /// the file carries the terminal's token.
-fn settings_dir() -> Result<PathBuf, String> {
+pub(crate) fn settings_dir() -> Result<PathBuf, String> {
     let app_name = format!("ClaudeTerminal{}", crate::instance_suffix());
     let base = directories::ProjectDirs::from("com", "claudeterminal", &app_name)
         .ok_or("Failed to get project directories")?
@@ -244,7 +244,7 @@ fn lock() -> MutexGuard<'static, HookRegistry> {
 
 /// `report_bg` once per kind for the app's lifetime: a failure here repeats
 /// for every terminal, and one report is enough to act on.
-fn report_once(kind: &'static str, message: String) {
+pub(crate) fn report_once(kind: &'static str, message: String) {
     static SEEN: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
     let first = SEEN
         .get_or_init(Default::default)
