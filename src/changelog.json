@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.44.0",
+    "date": "2026-11-30",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Orchestrate mode",
+        "description": "A Claude planner splits a goal into tasks, hands them to worker sessions (Codex by default) with a limit on how many run at once, merges their work into one branch, then two Claude QA sessions check and fix it."
+      },
+      {
+        "title": "Release notes in the update popup",
+        "description": "The new-version popup now shows what changed and the release time in your local time."
+      }
+    ]
+  },
+  {
     "version": "1.43.0",
     "date": "2026-11-30",
     "features": [
