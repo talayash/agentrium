@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.43.0",
+    "date": "2026-11-30",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Code editor loads reliably in drawers",
+        "description": "The paste and prompt drawers now load their code editor correctly instead of failing when the editor files could not be fetched."
+      }
+    ]
+  },
+  {
     "version": "1.42.9",
     "date": "2026-11-25",
     "features": [
