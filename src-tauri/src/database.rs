@@ -1043,6 +1043,7 @@ impl Database {
             worktree_path: row.get(3)?,
             repo_path: row.get(4)?,
             race_id: row.get(5)?,
+            planner_of: None,
         })).map_err(|e| e.to_string())?;
         rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
     }
@@ -3185,6 +3186,7 @@ mod tests {
             worktree_path: c.worktree_path.clone(),
             repo_path: race.repo_path.clone(),
             race_id: Some(race.id.clone()),
+            planner_of: None,
         }).collect()
     }
 

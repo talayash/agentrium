@@ -34,6 +34,7 @@ import {
   GitPullRequestCreate,
   Bot,
   Flag,
+  Workflow,
   GraduationCap,
   type LucideIcon,
 } from 'lucide-react';
@@ -173,6 +174,8 @@ export function CommandPalette() {
         { label: 'New Terminal', description: 'Create a new terminal instance', icon: Plus, shortcut: 'Ctrl+Shift+N', action: () => { useAppStore.getState().openNewTerminalModal(); closeCommandPalette(); } },
         { label: 'New Task', description: 'Start an agent on a new branch in its own git worktree', icon: GitBranch, shortcut: 'Ctrl+Shift+T', action: () => { useAppStore.getState().openNewTaskModal(); closeCommandPalette(); } },
         { label: 'New Race', description: 'Send one task to 2-4 agents or models at once, then compare and merge the best', icon: Flag, shortcut: 'Ctrl+Shift+R', action: () => { useAppStore.getState().openNewRaceModal(); closeCommandPalette(); } },
+        { label: 'New Orchestration', description: 'A Claude planner splits a goal into tasks for worker sessions (Codex by default, with a session limit), then two Claude sessions QA the result', icon: Workflow, action: () => { useAppStore.getState().openOrchestrateModal(); closeCommandPalette(); } },
+        { label: 'Orchestrations', description: 'Follow every orchestration: planner, workers with the task each was sent, progress and QA', icon: LayoutList, action: () => { useAppStore.getState().openOrchestrationsTab(); closeCommandPalette(); } },
         { label: 'Create Pull Request', description: 'Open a pull request for the branch of the active session (gh, glab or browser)', icon: GitPullRequestCreate, action: () => { closeCommandPalette(); openCreatePrForTerminal(useTerminalStore.getState().activeTerminalId); } },
         { label: 'Fix Failing CI with Agent', description: 'Start an agent in a new task worktree to fix the failing checks on the pull request of the active session', icon: Bot, action: () => { closeCommandPalette(); openCiRepairForTerminal(useTerminalStore.getState().activeTerminalId); } },
         { label: 'Fork Current Session', description: 'Branch the active Claude Code or Codex conversation into a new session', icon: GitBranch, action: () => {

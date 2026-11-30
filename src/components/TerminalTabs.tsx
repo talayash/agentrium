@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useCallback, useEffect } from 'react';
-import { X, SplitSquareHorizontal, RotateCw, File as FileIcon, Flag } from 'lucide-react';
+import { X, SplitSquareHorizontal, RotateCw, File as FileIcon, Flag, Workflow } from 'lucide-react';
 import { useTerminalStore } from '../store/terminalStore';
 import { focusTerminalInput } from '../lib/terminalFocus';
 import { useAppStore } from '../store/appStore';
@@ -16,6 +16,7 @@ import { BottomTerminalPane } from './BottomTerminalPane';
 import { Tooltip } from './ui/Tooltip';
 import { RaceGridHeader } from './RaceHeader';
 const RaceCompareView = lazy(() => import('./RaceCompareView').then((m) => ({ default: m.RaceCompareView })));
+const OrchestrationsView = lazy(() => import('./OrchestrationsView').then((m) => ({ default: m.OrchestrationsView })));
 
 function fileBasename(p: string): string {
   const trimmed = p.replace(/[\\/]+$/, '');
@@ -159,9 +160,11 @@ export function TerminalTabs() {
             {openFiles.map((tab) => {
               const isActive = activeFilePath === tab.path;
               const isRace = tab.mode === 'race';
-              const dirty = !isRace && tab.content !== tab.original;
+              const isOrch = tab.mode === 'orchestrations';
+              const isView = isRace || isOrch;
+              const dirty = !isView && tab.content !== tab.original;
               return (
-                <Tooltip key={tab.path} label={isRace ? `Race: ${tab.content}` : tab.path}>
+                <Tooltip key={tab.path} label={isRace ? `Race: ${tab.content}` : isOrch ? 'All orchestrations and their sessions' : tab.path}>
                 <button
                   onClick={() => focusFile(tab.path)}
                   onAuxClick={(e) => {
@@ -177,8 +180,10 @@ export function TerminalTabs() {
                 >
                   {isRace
                     ? <Flag size={11} className="text-accent-primary flex-shrink-0" strokeWidth={1.75} />
-                    : <FileIcon size={11} className="text-text-tertiary flex-shrink-0" strokeWidth={1.75} />}
-                  <span className="max-w-[140px] truncate">{isRace ? tab.content : fileBasename(tab.path)}</span>
+                    : isOrch
+                      ? <Workflow size={11} className="text-accent-primary flex-shrink-0" strokeWidth={1.75} />
+                      : <FileIcon size={11} className="text-text-tertiary flex-shrink-0" strokeWidth={1.75} />}
+                  <span className="max-w-[140px] truncate">{isView ? tab.content : fileBasename(tab.path)}</span>
                   <span
                     onClick={(e) => {
                       e.stopPropagation();
@@ -256,9 +261,12 @@ export function TerminalTabs() {
         {activeFilePath && openFiles.some((t) => t.path === activeFilePath) && (
           <div key={`file:${activeFilePath}`} className="absolute inset-0 z-10 bg-elevation-0">
             <Suspense fallback={<div className="flex h-full items-center justify-center text-text-tertiary text-xs">Loading editor…</div>}>
-              {openFiles.find((t) => t.path === activeFilePath)?.mode === 'race'
-                ? <RaceCompareView raceId={activeFilePath.slice('race:'.length)} />
-                : <FileEditorView path={activeFilePath} />}
+              {(() => {
+                const mode = openFiles.find((t) => t.path === activeFilePath)?.mode;
+                if (mode === 'race') return <RaceCompareView raceId={activeFilePath.slice('race:'.length)} />;
+                if (mode === 'orchestrations') return <OrchestrationsView />;
+                return <FileEditorView path={activeFilePath} />;
+              })()}
             </Suspense>
           </div>
         )}

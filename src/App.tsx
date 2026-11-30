@@ -20,8 +20,10 @@ import { WorkspaceModal } from './components/WorkspaceModal';
 import { WorktreeModal } from './components/WorktreeModal';
 import { NewTaskModal } from './components/NewTaskModal';
 import { NewRaceModal } from './components/NewRaceModal';
+import { OrchestrateModal } from './components/OrchestrateModal';
 import { RaceDecideDialog } from './components/RaceDecideDialog';
 import { subscribeRaceTracking } from './store/raceStore';
+import { subscribeOrchestrator } from './lib/orchestratorRuntime';
 import { FinishTaskDialog } from './components/FinishTaskDialog';
 import { CloseSessionConfirm } from './components/CloseSessionConfirm';
 import { PushModal } from './components/PushModal';
@@ -161,6 +163,7 @@ function App() {
   useSessionContext();
   const newTaskModalOpen = useAppStore((s) => s.newTaskModalOpen);
   const newRaceModalOpen = useAppStore((s) => s.newRaceModalOpen);
+  const orchestrateModalOpen = useAppStore((s) => s.orchestrateModalOpen);
   const pasteDrawerOpen = useAppStore((s) => s.pasteDrawerOpen);
   const promptEditorOpen = useAppStore((s) => s.promptEditorOpen);
   const hasOpenFiles = useAppStore((s) => s.openFiles.length > 0);
@@ -208,6 +211,9 @@ function App() {
   useAttentionInbox();
   // Races: load history, track contender states, raise "ready to compare".
   useEffect(subscribeRaceTracking, []);
+  // Main window only: every window receives `orchestrator-call`, and two
+  // answering would spawn and merge twice.
+  useEffect(() => (isDetached ? undefined : subscribeOrchestrator()), [isDetached]);
   usePullRequestPoller();
 
   // v1.22.0 - apply theme/density/accent/motion/scale on store change.
@@ -1168,6 +1174,8 @@ function App() {
             {worktreeModalOpen && <WorktreeModal />}
             {newTaskModalOpen && <NewTaskModal key="new-task" />}
             {newRaceModalOpen && <NewRaceModal key="new-race" />}
+            {/* Orchestrations run in the main window only (it answers the planner). */}
+            {orchestrateModalOpen && !isDetached && <OrchestrateModal key="orchestrate" />}
             {decideRaceId && <RaceDecideDialog key={`decide-${decideRaceId}`} />}
             {finishTaskTerminalId && <FinishTaskDialog key={`finish-${finishTaskTerminalId}`} />}
             {pushModalOpen && <PushModal />}

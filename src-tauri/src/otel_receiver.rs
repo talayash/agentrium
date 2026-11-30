@@ -266,6 +266,32 @@ pub fn start(app: tauri::AppHandle) -> std::io::Result<(u16, Arc<Mutex<MetricsAg
                 continue;
             }
 
+            // Orchestrator MCP (planner terminals). A tool call can wait on the
+            // UI for up to two minutes, so it is answered off this accept loop
+            // to keep hooks and metrics flowing. Unauthenticated requests are
+            // answered at once, so only real planners can hold a thread.
+            if crate::orchestrator::is_route(request.url()) {
+                let app = app.clone();
+                let method = request.method().as_str().to_string();
+                let auth = request
+                    .headers()
+                    .iter()
+                    .find(|h| h.field.equiv("Authorization"))
+                    .map(|h| h.value.as_str().to_string());
+                let header = json_header.clone();
+                std::thread::spawn(move || {
+                    let (status, body) =
+                        crate::orchestrator::serve(&app, &method, request.url(), auth.as_deref(), &body);
+                    let _ = match body {
+                        Some(b) => request.respond(
+                            tiny_http::Response::from_string(b).with_status_code(status).with_header(header),
+                        ),
+                        None => request.respond(tiny_http::Response::empty(status)),
+                    };
+                });
+                continue;
+            }
+
             // Claude Code PreToolUse hook (pending AskUserQuestion). Answered
             // right away with an empty body, which Claude reads as "no
             // decision"; every other path keeps the metrics handling below.

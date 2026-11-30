@@ -603,6 +603,13 @@ pub async fn create_terminal(
         };
 
         let task = request.task.clone();
+        // Orchestrate mode: a planner task gets the orchestrator MCP server
+        // (Claude only, checked at spawn), on the same receiver as the hook.
+        let planner = task
+            .as_ref()
+            .and_then(|t| t.planner_of.clone())
+            .filter(|_| state.otel_port != 0)
+            .map(|orchestration_id| (orchestration_id, state.otel_port));
         let view_mode = request.view_mode;
         let mut config = {
             let mut terminals = state.terminals.lock().await;
@@ -626,6 +633,7 @@ pub async fn create_terminal(
                 // The hook route lives on the same receiver, independent of
                 // the cost-tracking toggle.
                 (state.otel_port != 0).then_some(state.otel_port),
+                planner,
             )?
         };
         if view_mode != crate::terminal::ViewMode::Cli {
@@ -815,6 +823,7 @@ pub async fn create_terminal(
             }
             // The Claude process is gone: its hook token and settings file too.
             crate::question_hook::revoke(&terminal_id);
+            crate::orchestrator::revoke(&terminal_id);
             {
                 let tid_c = terminal_id.clone();
                 let now = chrono::Utc::now().to_rfc3339();
@@ -902,9 +911,27 @@ pub async fn close_terminal(state: State<'_, AppState>, id: String) -> Result<()
         terminals.close(&id)?;
         crate::insight::stop(&id);
         crate::question_hook::revoke(&id);
+        crate::orchestrator::revoke(&id);
         // Drop accumulated telemetry so a reused id can't inherit stale totals.
         if let Ok(mut agg) = state.otel_agg.lock() {
             agg.forget(&id);
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Kill a session's whole process tree. `close_terminal` ends only the top
+/// process, so on Windows an agent's node/codex children can outlive the tab.
+/// The frontend closes the tab afterwards as usual.
+#[command]
+pub async fn force_stop_terminal(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    wrap_cmd("force_stop_terminal", async move {
+        let pid = state.terminals.lock().await.live_process_id(&id);
+        if let Some(pid) = pid {
+            tokio::task::spawn_blocking(move || crate::races::kill_tree(pid))
+                .await
+                .map_err(|e| e.to_string())?;
         }
         Ok(())
     })

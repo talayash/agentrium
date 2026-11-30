@@ -1,5 +1,6 @@
 import { useTerminalStore, type TerminalInstance } from '../store/terminalStore';
 import { sessionDisplayName } from './sessionContext';
+import { withoutPlanner } from './tasks';
 
 /** Mirrors Rust `terminal::supports_fork`: only Claude and Codex CLIs can
  *  branch an existing conversation. */
@@ -21,7 +22,7 @@ export async function forkSession(sourceId: string): Promise<string> {
     `Fork: ${sessionDisplayName(source)}`, config.working_directory,
     config.claude_args, config.env_vars,
     undefined, undefined, undefined, config.claude_session_id ?? undefined, false, undefined,
-    config.agent ?? 'claude', config.credential_bindings ?? [], config.task ?? null,
+    config.agent ?? 'claude', config.credential_bindings ?? [], withoutPlanner(config.task),
     { fork: true },
   );
 }

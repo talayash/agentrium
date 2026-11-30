@@ -35,6 +35,7 @@ mod insight_parse;
 mod insight;
 mod context_usage;
 mod question_hook;
+mod orchestrator;
 
 use tauri::Manager;
 use std::sync::Arc;
@@ -215,6 +216,7 @@ fn main() {
             commands::pending_terminal_output,
             commands::resize_terminal,
             commands::close_terminal,
+            commands::force_stop_terminal,
             commands::get_terminals,
             commands::get_cursor_position,
             commands::update_terminal_label,
@@ -302,10 +304,13 @@ fn main() {
             tasks::list_task_base_branches,
             tasks::get_task_status,
             tasks::commit_task_changes,
+            tasks::read_task_file,
             tasks::finish_task,
             tasks::list_task_worktrees,
             tasks::prune_task_worktrees,
             races::start_race,
+            orchestrator::orchestrator_reply,
+            orchestrator::list_project_skills,
             races::get_race,
             races::list_races,
             races::update_race_contender,
@@ -467,6 +472,7 @@ fn main() {
                     }
                     // Delete every terminal's hook settings file.
                     crate::question_hook::revoke_all();
+                    crate::orchestrator::revoke_all();
                 });
                 // The main window is the app. Closing it quits everything
                 // (including any torn-off windows) - matching the original
