@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useUpdaterStore } from '../store/updaterStore';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { formatBytes } from '../lib/formatBytes';
+import { formatUpdateDate } from '../lib/formatUpdateDate';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import appIcon from '../assets/app-icon.png';
@@ -198,7 +199,7 @@ export function AutoUpdater() {
                 </h2>
                 <p className="mt-2 text-center text-[12px] font-medium tabular-nums text-text-secondary">
                   Agentrium {updateInfo.version}
-                  {updateInfo.date ? ` · ${updateInfo.date}` : ''}
+                  {updateInfo.date ? ` · ${formatUpdateDate(updateInfo.date)}` : ''}
                 </p>
 
                 {updateInfo.body && (

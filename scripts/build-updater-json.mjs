@@ -13,7 +13,22 @@
 // Usage (CI or local repair):
 //   GITHUB_TOKEN=... node scripts/build-updater-json.mjs <owner/repo> <release-id> <version>
 
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+
+/**
+ * Plain-text release notes for `version`, taken from src/changelog.json (the
+ * same source the What's New modal uses). The update popup renders the
+ * manifest's `notes` with `whitespace-pre-line`, so one bullet per line.
+ * Returns '' when the version has no entry.
+ */
+export function notesFromChangelog(changelog, version) {
+  const entry = changelog.find((e) => e.version === version);
+  if (!entry) return '';
+  return (entry.features ?? [])
+    .map((f) => (f.description ? `- ${f.title}: ${f.description}` : `- ${f.title}`))
+    .join('\n');
+}
 
 // Every key the shipped updater may look up. Windows resolves
 // windows-x86_64-{nsis,msi} first, then windows-x86_64 (NSIS preferred, as
@@ -83,15 +98,19 @@ async function main([repo, releaseId, version]) {
   }
 
   // A re-run (or a repair of a published release) keeps the original
-  // pub_date and notes rather than restamping them.
+  // pub_date and notes rather than restamping them. Notes for a fresh release
+  // come from src/changelog.json so the update popup can show what changed.
   const existing = assets.find((a) => a.name === 'latest.json');
   const previous = existing ? JSON.parse(await download(existing)) : {};
+
+  const changelog = JSON.parse(readFileSync(new URL('../src/changelog.json', import.meta.url), 'utf8'));
+  const previousNotes = previous.version === version ? previous.notes ?? '' : '';
 
   const manifest = buildUpdaterJson({
     repo,
     version,
     pubDate: previous.version === version && previous.pub_date ? previous.pub_date : new Date().toISOString(),
-    notes: previous.version === version ? previous.notes ?? '' : '',
+    notes: previousNotes || notesFromChangelog(changelog, version),
     assetNames: assets.map((a) => a.name),
     signatures,
   });
