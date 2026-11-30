@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
+// Side effect: points @monaco-editor/react at the bundled Monaco. Without it the
+// loader falls back to a CDN script that the CSP blocks, rejects with a DOM Event,
+// and leaves every editor stuck on "Loading..." for the rest of the session.
+import './monacoSetup';
 import Editor from '@monaco-editor/react';
 import { X, Send, Save, Trash2, FileText } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
