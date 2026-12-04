@@ -238,6 +238,18 @@ const AddTerminalCell = forwardRef<HTMLDivElement>(function AddTerminalCell(_pro
   const { gridTerminalIds, openNewTerminalModal, addToGrid } = useAppStore();
   const [showPicker, setShowPicker] = useState(false);
   const [dropOver, setDropOver] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  // Keyboard: focus the first choice when the picker opens.
+  useEffect(() => {
+    if (showPicker) pickerRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+  }, [showPicker]);
+
+  const closePicker = () => {
+    setShowPicker(false);
+    addButtonRef.current?.focus();
+  };
 
   const availableTerminals = useMemo(() =>
     Array.from(terminals.values())
@@ -248,12 +260,11 @@ const AddTerminalCell = forwardRef<HTMLDivElement>(function AddTerminalCell(_pro
   return (
     <div
       ref={ref}
-      className={`h-full flex flex-col items-center justify-center bg-elevation-0 rounded-xl transition-all cursor-pointer group relative ${
+      className={`h-full flex flex-col items-center justify-center bg-elevation-0 rounded-xl transition-[box-shadow,background-color] group relative ${
         dropOver
           ? 'ring-2 ring-accent-primary bg-accent-primary/5'
           : 'ring-1 ring-seam hover:ring-seam-strong hover:shadow-elevation-2'
       }`}
-      onClick={() => setShowPicker(true)}
       onDragOver={(e) => {
         if (isTerminalDrag(e)) {
           e.preventDefault();
@@ -280,11 +291,20 @@ const AddTerminalCell = forwardRef<HTMLDivElement>(function AddTerminalCell(_pro
         }
       }}
     >
-      {dropOver ? (
-        <span className="text-accent-primary text-[11px] font-medium">Drop here</span>
-      ) : (
-        <Plus size={24} className="text-border-light group-hover:text-text-tertiary transition-colors" />
-      )}
+      <button
+        ref={addButtonRef}
+        type="button"
+        aria-label="Add a terminal to the grid"
+        aria-expanded={showPicker}
+        onClick={() => setShowPicker(true)}
+        className="absolute inset-0 flex items-center justify-center rounded-xl"
+      >
+        {dropOver ? (
+          <span className="text-accent-primary text-[11px] font-medium">Drop here</span>
+        ) : (
+          <Plus size={24} className="text-border-light group-hover:text-text-tertiary transition-colors" />
+        )}
+      </button>
 
       {/* Terminal Picker Dropdown */}
       <AnimatePresence>
@@ -298,8 +318,15 @@ const AddTerminalCell = forwardRef<HTMLDivElement>(function AddTerminalCell(_pro
               }}
             />
             <div
+              ref={pickerRef}
               className="absolute z-50 material-popover rounded-lg p-2 min-w-[200px]"
               onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  closePicker();
+                }
+              }}
             >
               <p className="text-text-tertiary text-[11px] px-2 py-1 mb-1">Select Terminal</p>
               {availableTerminals.length > 0 ? (

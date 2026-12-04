@@ -126,29 +126,41 @@ export function BottomTerminalPane() {
               return (
                 <div
                   key={id}
-                  onClick={() => {
-                    setActiveBottomTerminal(id);
-                    if (collapsed) setCollapsed(false);
-                  }}
-                  className={`group/tab flex items-center gap-1.5 h-7 px-2.5 cursor-pointer border-r border-seam text-[11.5px] flex-shrink-0 transition-colors ${
+                  className={`group/tab flex items-center h-7 pr-2.5 border-r border-seam text-[11.5px] flex-shrink-0 transition-colors ${
                     isActive
                       ? 'bg-bg-primary text-text-primary'
                       : 'text-text-secondary hover:bg-fill-hover hover:text-text-primary'
                   }`}
                   title={inst.config.working_directory}
                 >
-                  <TerminalSquare size={11} strokeWidth={1.75} className="text-accent-primary flex-shrink-0" />
-                  <span className="truncate max-w-[180px]">{inst.config.label}</span>
-                  <span
-                    className={`w-[6px] h-[6px] rounded-full flex-shrink-0 ${dotClass}`}
-                    title={inst.config.status}
-                  />
+                  {/* The selectable part is a real button so the tab is reachable
+                      by keyboard; the close button stays a sibling, not nested. */}
                   <button
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setActiveBottomTerminal(id);
+                      if (collapsed) setCollapsed(false);
+                    }}
+                    className="flex items-center gap-1.5 h-full pl-2.5 min-w-0"
+                  >
+                    <TerminalSquare size={11} strokeWidth={1.75} className="text-accent-primary flex-shrink-0" />
+                    <span className="truncate max-w-[180px]">{inst.config.label}</span>
+                    <span
+                      aria-hidden
+                      className={`w-[6px] h-[6px] rounded-full flex-shrink-0 ${dotClass}`}
+                      title={inst.config.status}
+                    />
+                    <span className="sr-only">, {inst.config.status}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Close ${inst.config.label}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       void closeShellTerminal(id);
                     }}
-                    className="ml-0.5 p-0.5 rounded hover:bg-fill-active text-text-tertiary hover:text-text-primary opacity-0 group-hover/tab:opacity-100 transition-opacity"
+                    className="ml-2 p-0.5 rounded hover:bg-fill-active text-text-tertiary hover:text-text-primary opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 transition-opacity"
                     title="Close terminal"
                   >
                     <X size={11} strokeWidth={1.75} />

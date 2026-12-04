@@ -293,6 +293,13 @@
   /* Session alerts (SessionCards): violet = blocked on the user, teal = turn finished. */
   --attention-input: #B794FF;
   --attention-ready: #3DD6C4;
+  /* Version-control text (changelist filenames, inline diff). Separate from
+     --success/--error because these sit on tinted diff rows and must clear
+     4.5:1 there; light values are in the :root[data-theme="light"] block below. */
+  --vcs-added: #4ADE80;
+  --vcs-removed: #F87171;
+  --vcs-modified: #60A5FA;
+  --vcs-renamed: #22D3EE;
 
   /* Focus ring - soft accent halo (macOS style). --border-focus is normally
      (re)set by applyAccentColor(); this default keeps focus-visible visible
@@ -388,6 +395,11 @@
   --glass-hotspot: radial-gradient(120% 45% at 18% 0%, rgba(255, 255, 255, 0.09), transparent 60%);
 }
 :root[data-theme="light"] {
+  /* Darker VCS text for light surfaces (each >= 5.7:1 on its diff row tint). */
+  --vcs-added: #15692E;
+  --vcs-removed: #B4111F;
+  --vcs-modified: #1D5FB8;
+  --vcs-renamed: #0B6E80;
   --material-lens-bg: rgba(255, 255, 255, 0.58);
   --material-capsule-bg: rgba(255, 255, 255, 0.70);
   --glass-hotspot: radial-gradient(120% 45% at 18% 0%, rgba(255, 255, 255, 0.55), transparent 60%);

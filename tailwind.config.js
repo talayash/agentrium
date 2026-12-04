@@ -50,6 +50,11 @@ export default {
         'success': 'var(--success)',
         'warning': 'var(--warning)',
         'error': 'var(--error)',
+        // Version-control text, theme-aware (index.css :root + data-theme="light").
+        'vcs-added': 'var(--vcs-added)',
+        'vcs-removed': 'var(--vcs-removed)',
+        'vcs-modified': 'var(--vcs-modified)',
+        'vcs-renamed': 'var(--vcs-renamed)',
       },
       fontFamily: {
         // Apple system font first (real SF Pro on macOS / installed Windows),

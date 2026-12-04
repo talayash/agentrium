@@ -91,6 +91,58 @@ function joinPath(dir: string, name: string): string {
  *  unchanged when `p` is outside `root`. Treats both Windows and POSIX
  *  separators interchangeably so the result mirrors how the user wrote
  *  the path. */
+/** Paths of the rows currently rendered, in display order (expanded folders' children inline). */
+function visibleTreePaths(nodes: TreeNode[] | null, out: string[] = []): string[] {
+  if (!nodes) return out;
+  for (const n of nodes) {
+    out.push(n.entry.path);
+    if (n.entry.is_dir && n.expanded && n.children) visibleTreePaths(n.children, out);
+  }
+  return out;
+}
+
+/**
+ * Keyboard model for the file tree (WAI-ARIA tree pattern). The tree is one
+ * Tab stop (roving tabIndex); arrows move between rows by DOM order, which is
+ * the visible order. Returns true when the key was handled.
+ */
+function handleTreeKey(
+  e: React.KeyboardEvent<HTMLElement>,
+  row: { isDir: boolean; expanded: boolean; activate: () => void; toggle: () => void },
+): boolean {
+  const el = e.currentTarget;
+  const items = Array.from(
+    el.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [],
+  );
+  const i = items.indexOf(el);
+  const focusAt = (j: number) => { items[j]?.focus(); };
+  switch (e.key) {
+    case 'ArrowDown': focusAt(i + 1); return true;
+    case 'ArrowUp': focusAt(i - 1); return true;
+    case 'Home': focusAt(0); return true;
+    case 'End': focusAt(items.length - 1); return true;
+    case 'Enter':
+    case ' ':
+      row.activate();
+      return true;
+    case 'ArrowRight':
+      if (!row.isDir) return false;
+      if (row.expanded) focusAt(i + 1);
+      else row.toggle();
+      return true;
+    case 'ArrowLeft': {
+      if (row.isDir && row.expanded) { row.toggle(); return true; }
+      const level = Number(el.getAttribute('aria-level'));
+      for (let j = i - 1; j >= 0; j--) {
+        if (Number(items[j].getAttribute('aria-level')) < level) { focusAt(j); return true; }
+      }
+      return false;
+    }
+    default:
+      return false;
+  }
+}
+
 function relativeToRoot(p: string, root: string): string {
   const normalize = (s: string) => s.replace(/[\\/]+$/, '').toLowerCase();
   const np = normalize(p);
@@ -128,6 +180,11 @@ export function FileTreePanel() {
   const [clipboard, setClipboard] = useState<ClipboardState | null>(null);
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ path: string; isDir: boolean } | null>(null);
+  // Roving tabIndex: the row that last had focus keeps the tree's one Tab stop.
+  const [focusPath, setFocusPath] = useState<string | null>(null);
+  // Where focus was when the context menu opened, so Escape can put it back.
+  const menuReturnFocusRef = useRef<HTMLElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   // Track expanded folders across refreshes by absolute path
   const expandedPathsRef = useRef<Set<string>>(new Set());
@@ -144,7 +201,10 @@ export function FileTreePanel() {
       setContextMenu(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setContextMenu(null);
+      if (e.key === 'Escape') {
+        setContextMenu(null);
+        menuReturnFocusRef.current?.focus();
+      }
     };
     const onBlur = () => setContextMenu(null);
     document.addEventListener('mousedown', close);
@@ -167,8 +227,25 @@ export function FileTreePanel() {
     const menuHeight = 320;
     const x = Math.min(e.clientX, window.innerWidth - menuWidth - margin);
     const y = Math.min(e.clientY, window.innerHeight - menuHeight - margin);
+    // Remember the row so Escape returns focus to it. Shift+F10 / the Menu key
+    // fire this same contextmenu event on the focused row.
+    menuReturnFocusRef.current = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
     setContextMenu({ x: Math.max(margin, x), y: Math.max(margin, y), path, isDir });
   }, []);
+
+  // Move focus into the menu when it opens so it is usable from the keyboard.
+  useEffect(() => {
+    if (!contextMenu) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus();
+  }, [contextMenu]);
+
+  const visiblePaths = useMemo(() => visibleTreePaths(rootChildren), [rootChildren]);
+  const tabStopPath =
+    focusPath && visiblePaths.includes(focusPath)
+      ? focusPath
+      : activeFilePath && visiblePaths.includes(activeFilePath)
+        ? activeFilePath
+        : visiblePaths[0] ?? null;
 
   const loadChildren = useCallback(async (path: string): Promise<DirEntryInfo[]> => {
     return await invoke<DirEntryInfo[]>('list_directory', { path });
@@ -604,11 +681,15 @@ export function FileTreePanel() {
         {rootChildren && rootChildren.length === 0 && (
           <div className="px-4 py-2 text-text-tertiary text-[11.5px]">This folder is empty.</div>
         )}
-        {rootChildren && rootChildren.map((node) => (
+        {rootChildren && rootChildren.length > 0 && (
+        <div role="tree" aria-label="Files">
+        {rootChildren.map((node) => (
           <TreeRow
             key={node.entry.path}
             node={node}
             depth={0}
+            tabStopPath={tabStopPath}
+            onFocusRow={setFocusPath}
             onToggle={toggleExpand}
             onOpenFile={(p) => { void openFileTab(p); }}
             onContextMenu={openContextMenu}
@@ -619,11 +700,14 @@ export function FileTreePanel() {
             activeFilePath={activeFilePath}
           />
         ))}
+        </div>
+        )}
       </div>
 
       {/* Right-click context menu */}
       {contextMenu && menuItems.length > 0 && (
         <div
+          ref={menuRef}
           role="menu"
           data-context-menu="tree"
           className="fixed z-[80] min-w-[220px] material-popover rounded-md py-1 select-none"
@@ -717,11 +801,16 @@ interface TreeRowProps {
   onRenameCommit: (oldPath: string, newName: string) => void;
   onRenameCancel: () => void;
   activeFilePath: string | null;
+  /** The one row that is in the Tab order (roving tabIndex). */
+  tabStopPath: string | null;
+  onFocusRow: (path: string) => void;
 }
 
 function TreeRow({
   node,
   depth,
+  tabStopPath,
+  onFocusRow,
   onToggle,
   onOpenFile,
   onContextMenu,
@@ -743,6 +832,26 @@ function TreeRow({
   const rowBase =
     'flex items-center gap-1.5 h-[26px] mx-1.5 pr-2 rounded-lg cursor-pointer select-none transition-colors duration-75';
 
+  // Shared by folder and file rows. Keys typed into the rename input bubble
+  // here too, so only handle keys aimed at the row itself.
+  const rowA11y = {
+    'aria-level': depth + 1,
+    tabIndex: entry.path === tabStopPath ? 0 : -1,
+    onFocus: (e: React.FocusEvent<HTMLDivElement>) => {
+      if (e.target === e.currentTarget) onFocusRow(entry.path);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (isRenaming || e.target !== e.currentTarget) return;
+      const handled = handleTreeKey(e, {
+        isDir: entry.is_dir,
+        expanded: node.expanded,
+        activate: () => (entry.is_dir ? onToggle(node) : onOpenFile(entry.path)),
+        toggle: () => onToggle(node),
+      });
+      if (handled) e.preventDefault();
+    },
+  };
+
   const renameInput = isRenaming && (
     <RenameInput
       initial={entry.name}
@@ -757,6 +866,7 @@ function TreeRow({
         <div
           role="treeitem"
           aria-expanded={node.expanded}
+          {...rowA11y}
           onClick={() => { if (!isRenaming) onToggle(node); }}
           onContextMenu={(e) => onContextMenu(e, entry.path, true)}
           style={{ paddingLeft: indent }}
@@ -795,6 +905,8 @@ function TreeRow({
             key={child.entry.path}
             node={child}
             depth={depth + 1}
+            tabStopPath={tabStopPath}
+            onFocusRow={onFocusRow}
             onToggle={onToggle}
             onOpenFile={onOpenFile}
             onContextMenu={onContextMenu}
@@ -815,6 +927,7 @@ function TreeRow({
     <div
       role="treeitem"
       aria-selected={isActive}
+      {...rowA11y}
       onClick={() => { if (!isRenaming) onOpenFile(entry.path); }}
       onContextMenu={(e) => onContextMenu(e, entry.path, false)}
       title={entry.path}
