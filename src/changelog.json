@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.45.0",
+    "date": "2026-12-04",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Cleaner toolbar and Inspector",
+        "description": "View mode and panel switches are now icons only, and the Inspector tabs always fit: only the active tab shows its name."
+      },
+      {
+        "title": "Quieter sidebar",
+        "description": "A solid sidebar with a calmer selected session and New Session button. Each navigator tab shows its colour only when you hover or select it."
+      },
+      {
+        "title": "Keyboard and light theme fixes",
+        "description": "List rows can be reached with the keyboard, and diffs are easier to read in the light theme."
+      }
+    ]
+  },
+  {
     "version": "1.44.0",
     "date": "2026-11-30",
     "features": [
