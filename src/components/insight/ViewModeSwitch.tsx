@@ -22,7 +22,7 @@ const ICONS: Record<ViewMode, LucideIcon> = {
 
 /** Session header switch between CLI, Mixed and Insight. Hidden when only
  *  CLI is available (shells, script children). Segments the agent cannot
- *  drive stay visible but disabled. Styled as a segmented control: a raised
+ *  drive stay visible but disabled. Icon-only segmented control: a raised
  *  neutral thumb slides under the active mode (`.view-switch*` in index.css). */
 export function ViewModeSwitch({ terminalId, compact = false }: { terminalId: string; compact?: boolean }) {
   const instance = useTerminalStore((s) => s.terminals.get(terminalId));
@@ -59,22 +59,26 @@ export function ViewModeSwitch({ terminalId, compact = false }: { terminalId: st
 
   if (!instance || available.length < 2) return null;
   return (
-    // Both forms show each mode's name, so the tooltip only names the group.
-    <Tooltip label="View mode" shortcut={CYCLE_SHORTCUT}>
-      <div
-        role="radiogroup"
-        aria-label="View mode"
-        aria-keyshortcuts="Control+Shift+L"
-        className={`view-switch no-drag ${compact ? 'h-[26px]' : 'h-7'}`}
-      >
-        <span ref={thumbRef} aria-hidden="true" className="view-switch-thumb" data-placed={placed} />
-        {VIEW_MODES.map((mode) => {
-          const enabled = available.includes(mode);
-          const checked = mode === current;
-          const Icon = ICONS[mode];
-          const button = (
+    // Icon-only segments: each one names its own mode in a tooltip, and the
+    // cycle shortcut rides on the checked one.
+    <div
+      role="radiogroup"
+      aria-label="View mode"
+      aria-keyshortcuts="Control+Shift+L"
+      className={`view-switch no-drag ${compact ? 'h-[26px]' : 'h-7'}`}
+    >
+      <span ref={thumbRef} aria-hidden="true" className="view-switch-thumb" data-placed={placed} />
+      {VIEW_MODES.map((mode) => {
+        const enabled = available.includes(mode);
+        const checked = mode === current;
+        const Icon = ICONS[mode];
+        return (
+          <Tooltip
+            key={mode}
+            label={enabled ? VIEW_MODE_LABELS[mode] : insightUnavailableReason(instance.config.agent)}
+            shortcut={enabled ? CYCLE_SHORTCUT : undefined}
+          >
             <button
-              key={mode}
               role="radio"
               aria-label={VIEW_MODE_LABELS[mode]}
               aria-checked={checked}
@@ -82,23 +86,13 @@ export function ViewModeSwitch({ terminalId, compact = false }: { terminalId: st
               onClick={() => {
                 if (enabled && !checked) void setViewMode(terminalId, mode);
               }}
-              className={`view-switch-seg ${compact ? 'h-[22px] px-2 text-[11px]' : 'h-6 px-2.5 text-[11.5px]'}`}
+              className={`view-switch-seg justify-center ${compact ? 'h-[22px] w-7' : 'h-6 w-8'}`}
             >
-              <Icon size={13} strokeWidth={1.75} />
-              {/* Tiny label so the mode reads at a glance; dropped on very
-                  narrow windows where the toolbar has no room for it. */}
-              <span className="hidden sm:inline">{VIEW_MODE_LABELS[mode]}</span>
+              <Icon size={14} strokeWidth={1.75} />
             </button>
-          );
-          return enabled ? (
-            button
-          ) : (
-            <Tooltip key={mode} label={insightUnavailableReason(instance.config.agent)}>
-              {button}
-            </Tooltip>
-          );
-        })}
-      </div>
-    </Tooltip>
+          </Tooltip>
+        );
+      })}
+    </div>
   );
 }

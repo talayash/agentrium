@@ -64,7 +64,7 @@ describe('merged session header', () => {
     const { container } = render(<SessionActions />);
     const radios = screen.getAllByRole('radio');
     expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['CLI', 'Mixed', 'Insight']);
-    expect(radios.map((r) => r.textContent)).toEqual(['CLI', 'Mixed', 'Insight']);
+    expect(radios.map((r) => r.textContent)).toEqual(['', '', '']);
     const close = screen.getByRole('button', { name: 'Close Session' });
     expect(close.hasAttribute('data-close-session-anchor')).toBe(true);
     expect(container.querySelectorAll('[data-close-session-anchor]')).toHaveLength(1);

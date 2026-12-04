@@ -350,8 +350,7 @@ export function TitleBar() {
                 aria-pressed={browserOpen}
                 className="toolbar-toggle"
               >
-                <Globe size={13} strokeWidth={1.75} />
-                <span className="toolbar-toggle-label">Browser</span>
+                <Globe size={14} strokeWidth={1.75} />
               </button>
             </Tooltip>
             <Tooltip label={gridCount > 0 ? `Toggle Grid View (${gridCount} in grid)` : 'Toggle Grid View'} shortcut="Ctrl+G">
@@ -361,8 +360,7 @@ export function TitleBar() {
                 aria-pressed={gridMode}
                 className="toolbar-toggle"
               >
-                <LayoutGrid size={13} strokeWidth={1.75} />
-                <span className="toolbar-toggle-label">Grid</span>
+                <LayoutGrid size={14} strokeWidth={1.75} />
                 {gridCount > 0 && <span className="toolbar-toggle-count">{gridCount}</span>}
               </button>
             </Tooltip>
@@ -373,8 +371,7 @@ export function TitleBar() {
                 aria-pressed={inspectorOpen}
                 className="toolbar-toggle"
               >
-                <PanelRight size={13} strokeWidth={1.75} />
-                <span className="toolbar-toggle-label">Inspector</span>
+                <PanelRight size={14} strokeWidth={1.75} />
               </button>
             </Tooltip>
           </div>

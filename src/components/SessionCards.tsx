@@ -300,10 +300,8 @@ export function SessionCards() {
             data-attention={needsAttention ? (terminalStates.get(id) === 'waiting' ? 'input' : 'ready') : undefined}
             data-selected={active || undefined}
             data-session-card={id}
-            className={`group relative rounded-xl px-3 py-2.5 cursor-pointer transition-[background-color,box-shadow] duration-100 ${needsAttention ? 'session-needs-attention' : ''} ${
-              active
-                ? 'bg-accent-primary/18 border border-[var(--ij-stripe)]'
-                : 'ring-1 bg-fill-hover ring-seam hover:bg-fill-active'
+            className={`group relative rounded-[10px] pl-4 pr-3 py-2.5 cursor-pointer transition-[background-color,box-shadow] duration-100 ${needsAttention ? 'session-needs-attention' : ''} ${
+              active ? 'session-card-selected' : 'hover:bg-fill-hover'
             }`}
           >
             {needsAttention && <span className="session-attention-outline" aria-hidden="true" />}

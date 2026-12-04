@@ -1065,11 +1065,18 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
    so a selected card never reads as an alert; selection never animates. */
 /* A left border on a layer that matches the card's border box, so the stripe
    follows the rounded corners and tapers into them instead of a straight bar. */
+/* Selected session (option A "quiet slab"): one elevation step lighter than
+   the slab plus a short accent stripe, no border or glow, so the status dots
+   stay the only colour in the list. */
+.session-card-selected { background-color: var(--elevation-2); }
 .session-selected-stripe {
   position: absolute;
-  inset: -1px; /* over the card's 1px border */
-  border-radius: inherit;
-  border-left: 4px solid var(--ij-stripe); /* contrast-adjusted per theme by applyAccentColor */
+  left: 5px;
+  top: 10px;
+  bottom: 10px;
+  width: 2.5px;
+  border-radius: 2px;
+  background-color: var(--ij-stripe); /* contrast-adjusted per theme by applyAccentColor */
   pointer-events: none;
 }
 
@@ -1144,21 +1151,23 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 .view-switch-seg:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
 /* Sidebar navigator (Sessions / Files / History in Sidebar.tsx): the toolbar's
-   recessed track and raised thumb, but every glyph keeps its own hue so the
-   three navigators read apart at a glance. Inactive glyphs are a muted mix
-   of their hue; hover and the active tab show the full hue. Labels drop when
-   the track is too narrow for them (container query on the track, since the
-   sidebar is resizable down to 200px independent of the window). Files uses
-   amber, not --accent-warm, which stays ambient-only. */
+   recessed track. Glyphs are neutral at rest so three saturated hues never
+   compete in the track; hover reveals a tab's hue and the active tab gets a
+   tile tinted with it plus a hue rim, so the colour marks WHERE you are.
+   The three hues share one lightness/chroma band (mint, honey, lilac) so no
+   one of them shouts. Labels drop when the track is too narrow for them
+   (container query on the track, since the sidebar is resizable down to
+   200px independent of the window). Files uses honey, not --accent-warm,
+   which stays ambient-only. */
 :root {
-  --nav-sessions: #4ade80;
-  --nav-files: #fbbf24;
-  --nav-history: #a78bfa;
+  --nav-sessions: #5eead4;
+  --nav-files: #f5c35b;
+  --nav-history: #b4a1ff;
 }
 :root[data-theme="light"] {
-  --nav-sessions: #16a34a;
-  --nav-files: #d97706;
-  --nav-history: #7c3aed;
+  --nav-sessions: #0d9488;
+  --nav-files: #b7791f;
+  --nav-history: #6d4fd8;
 }
 [data-hue="sessions"] { --hue: var(--nav-sessions); }
 [data-hue="files"] { --hue: var(--nav-files); }
@@ -1191,16 +1200,19 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 }
 .sidebar-nav-tab > svg,
 .sidebar-nav-rail > svg {
-  color: color-mix(in srgb, var(--hue) 55%, rgb(var(--text-secondary) / 0.72));
+  color: rgb(var(--text-tertiary));
   transition: color 150ms;
 }
-.sidebar-nav-tab:hover { color: rgb(var(--text-secondary)); }
+.sidebar-nav-tab:hover {
+  color: rgb(var(--text-secondary));
+  background-color: var(--fill-hover);
+}
 .sidebar-nav-tab:hover > svg,
 .sidebar-nav-rail:hover > svg { color: var(--hue); }
 .sidebar-nav-tab[aria-pressed="true"] {
   color: rgb(var(--text-primary));
-  background-color: var(--elevation-4);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.28), inset 0 0 0 1px var(--seam-strong);
+  background-color: color-mix(in srgb, var(--hue) 14%, var(--elevation-3));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), inset 0 0 0 1px color-mix(in srgb, var(--hue) 45%, transparent);
 }
 .sidebar-nav-tab[aria-pressed="true"] > svg { color: var(--hue); }
 .sidebar-nav-tab:focus-visible,
@@ -1212,6 +1224,66 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 /* Sidebar footer (Sidebar.tsx): the sidebar resizes from 200 to 480 px, so the
    split button sheds words instead of wrapping. Widths are the footer's own. */
 .sidebar-footer { container-type: inline-size; }
+/* Sidebar slab: solid chrome, not glass (glass is for floating layers). */
+.sidebar-slab {
+  background-color: var(--elevation-1);
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+/* Footer controls: calm neutral buttons on --elevation-2. New Session keeps
+   the accent only on its plus glyph so it never outshouts the selection. */
+.new-session-split,
+.sidebar-foot-btn {
+  border-radius: 10px;
+  background-color: var(--elevation-2);
+  box-shadow: inset 0 0 0 1px var(--seam-strong);
+}
+.new-session-split { display: flex; align-items: center; }
+.new-session-main,
+.new-session-caret {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  color: rgb(var(--text-primary));
+  transition: background-color 150ms, color 150ms;
+}
+.new-session-main {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+}
+.new-session-caret {
+  width: 28px;
+  flex-shrink: 0;
+  justify-content: center;
+  color: rgb(var(--text-tertiary));
+}
+.new-session-main:hover,
+.new-session-caret:hover { background-color: var(--fill-hover); }
+.new-session-caret:hover { color: rgb(var(--text-primary)); }
+.new-session-main:active { transform: translateY(1px); }
+.new-session-main:focus-visible,
+.new-session-caret:focus-visible,
+.sidebar-foot-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.sidebar-foot-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--text-tertiary));
+  transition: background-color 150ms, color 150ms;
+}
+.sidebar-foot-btn:hover {
+  color: rgb(var(--text-primary));
+  background-color: var(--elevation-3);
+}
 @container (max-width: 231px) {
   .new-session-word { display: none; }
 }
@@ -1221,16 +1293,75 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 .sidebar-nav-rail { transition: background-color 150ms; }
 .sidebar-nav-rail:hover { background-color: var(--fill-hover); }
 
+/* Inspector switcher (Inspector.tsx): the sidebar navigator's recessed track,
+   so both side slabs open with the same control. Inactive tabs are icon-only
+   squares; the active tab grows to show its name, so four tabs plus a badge
+   always fit the inspector's width instead of overflowing it. The active
+   tab's tile and rim take its tone (`[data-tone]`, see Icon tones below). */
+.inspector-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 10px;
+  background-color: var(--elevation-0);
+  box-shadow: inset 0 0 0 1px var(--seam-strong);
+}
+.inspector-tab {
+  flex: 0 0 auto;
+  height: 100%;
+  min-width: 30px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: rgb(var(--text-secondary) / 0.72);
+  transition: color 150ms, background-color 150ms, box-shadow 150ms;
+}
+.inspector-tab > svg { color: rgb(var(--text-tertiary)); transition: color 150ms; flex-shrink: 0; }
+.inspector-tab:hover { color: rgb(var(--text-secondary)); background-color: var(--fill-hover); }
+.inspector-tab:hover > svg { color: var(--tone); }
+.inspector-tab[aria-pressed="true"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  color: rgb(var(--text-primary));
+  background-color: color-mix(in srgb, var(--tone) 14%, var(--elevation-3));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.inspector-tab[aria-pressed="true"] > svg { color: var(--tone); }
+.inspector-tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.inspector-tab-label { overflow: hidden; text-overflow: ellipsis; }
+.inspector-tab-badge {
+  min-width: 15px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--tone);
+  background-color: color-mix(in srgb, var(--tone) 20%, transparent);
+}
+
 /* Panel toggles (Browser / Grid / Inspector in TitleBar.tsx). Same track as
    the view switch, but independent on/off buttons: each open panel gets its
-   own raised thumb instead of one sliding thumb. Labels drop below lg so the
-   toolbar keeps room for the session title. */
+   own raised thumb instead of one sliding thumb. Icon-only to keep the
+   toolbar's room for the session title; names live in aria-label + tooltip. */
 .toolbar-toggle {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px;
   height: 22px;
-  padding: 0 8px;
+  min-width: 26px;
+  padding: 0 6px;
   border-radius: 7px;
   font-size: 11px;
   font-weight: 500;
@@ -1250,8 +1381,6 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 .toolbar-toggle[aria-pressed="true"] > svg { color: var(--accent-primary); }
 .toolbar-toggle:active { transform: scale(0.97); }
 .toolbar-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
-.toolbar-toggle-label { display: none; }
-@media (min-width: 1024px) { .toolbar-toggle-label { display: inline; } }
 .toolbar-toggle-count {
   min-width: 14px;
   padding: 2px 4px;

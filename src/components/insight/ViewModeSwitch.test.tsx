@@ -69,20 +69,20 @@ describe('ViewModeSwitch', () => {
     expect(screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['CLI', 'Mixed', 'Insight']);
   });
 
-  it('compact (toolbar) form shows a visible label on every segment', () => {
+  it('compact (toolbar) form is icon-only to save space', () => {
     seed(makeConfig('a', { view_mode: 'cli' }));
     render(<ViewModeSwitch terminalId="a" compact />);
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['CLI', 'Mixed', 'Insight']);
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['', '', '']);
   });
 
-  it('the group tooltip has no hard-coded shortcut text', async () => {
+  it('each segment names its own mode in a tooltip', async () => {
     vi.useFakeTimers();
     try {
       seed(makeConfig('a', { view_mode: 'cli' }));
       render(<ViewModeSwitch terminalId="a" />);
-      fireEvent.mouseEnter(screen.getByRole('radiogroup'));
+      fireEvent.mouseEnter(screen.getByRole('radio', { name: 'Mixed' }));
       await act(async () => { vi.advanceTimersByTime(500); });
-      expect(screen.getByRole('tooltip').textContent).toBe('View mode');
+      expect(screen.getByRole('tooltip').textContent).toMatch(/^Mixed/);
     } finally {
       vi.useRealTimers();
     }
