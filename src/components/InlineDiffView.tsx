@@ -148,7 +148,7 @@ export function InlineDiffView({ filePath, terminalId, pathOverride }: InlineDif
         {hunks.map((hunk, hunkIdx) => (
           <div key={hunkIdx}>
             {/* Hunk header */}
-            <div className="px-2 py-0.5 text-[10px] font-mono text-blue-400/60 bg-blue-500/[0.04] select-none sticky top-0">
+            <div className="px-2 py-0.5 text-[10px] font-mono text-vcs-modified bg-blue-500/[0.04] select-none sticky top-0">
               {hunk.header}
             </div>
             {/* Lines */}
@@ -161,9 +161,9 @@ export function InlineDiffView({ filePath, terminalId, pathOverride }: InlineDif
                     : '';
               const textClass =
                 line.type === 'added'
-                  ? 'text-green-400'
+                  ? 'text-vcs-added'
                   : line.type === 'removed'
-                    ? 'text-red-400'
+                    ? 'text-vcs-removed'
                     : 'text-text-secondary';
               const prefix =
                 line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' ';
@@ -201,14 +201,14 @@ export function InlineDiffView({ filePath, terminalId, pathOverride }: InlineDif
                   )}
                   {/* Old line number */}
                   <span
-                    className="text-text-tertiary/50 select-none text-right shrink-0 px-1"
+                    className="text-text-secondary select-none text-right shrink-0 px-1"
                     style={{ width: `${numWidth + 1}ch` }}
                   >
                     {line.oldLineNumber ?? ''}
                   </span>
                   {/* New line number */}
                   <span
-                    className="text-text-tertiary/50 select-none text-right shrink-0 px-1 border-r border-border/20 mr-1"
+                    className="text-text-secondary select-none text-right shrink-0 px-1 border-r border-border/20 mr-1"
                     style={{ width: `${numWidth + 1}ch` }}
                   >
                     {line.newLineNumber ?? ''}
@@ -265,7 +265,7 @@ export function InlineDiffView({ filePath, terminalId, pathOverride }: InlineDif
 
       {truncated && (
         <div className="px-3 py-1.5 border-t border-border/30">
-          <p className="text-yellow-400/70 text-[10px]">Diff truncated - file too large to display fully</p>
+          <p className="text-warning text-[10px]">Diff truncated - file too large to display fully</p>
         </div>
       )}
     </div>

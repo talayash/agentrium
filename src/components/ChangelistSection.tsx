@@ -70,11 +70,11 @@ interface Props {
 // IntelliJ conveys git status via filename color: new = green, modified = blue,
 // deleted = gray strikethrough, untracked = red.
 const statusConfig: Record<string, { color: string }> = {
-  new:       { color: 'text-green-400' },
-  modified:  { color: 'text-blue-400' },
+  new:       { color: 'text-vcs-added' },
+  modified:  { color: 'text-vcs-modified' },
   deleted:   { color: 'text-text-tertiary line-through' },
-  renamed:   { color: 'text-cyan-400' },
-  untracked: { color: 'text-red-400' },
+  renamed:   { color: 'text-vcs-renamed' },
+  untracked: { color: 'text-vcs-removed' },
 };
 
 function pathBasename(p: string): string {
@@ -315,6 +315,10 @@ export function ChangelistSection({
     const reserved = isWindowsReservedName(file.path);
     return (
       <div key={file.path}>
+        {/* The whole row stays a mouse target; keyboard users get the name
+            button below, whose click bubbles here. The row cannot itself be a
+            button because it holds the checkbox and action buttons. */}
+        {/* unslop-anything-ignore clickable-div */}
         <div
           onClick={() => setExpandedFile(isSelected ? null : file.path)}
           onContextMenu={(e) => {
@@ -342,25 +346,33 @@ export function ChangelistSection({
             alt="" aria-hidden draggable={false}
             className="w-[14px] h-[14px] shrink-0 select-none"
           />
-          <span
-            className={`text-[12px] truncate shrink-0 max-w-[55%] ${isSelected ? 'text-white' : config.color}`}
-            title={file.path}
+          <button
+            type="button"
+            aria-expanded={isSelected}
+            className="flex-1 min-w-0 flex items-center gap-1.5 text-left rounded"
           >
-            {pathBasename(file.path)}
-          </span>
-          <span
-            className={`flex-1 text-[11px] truncate ${isSelected ? 'text-white/70' : 'text-text-tertiary'}`}
-            title={file.path}
-          >
-            {displayLocation(repoPath, file.path)}
-          </span>
+            <span
+              className={`text-[12px] truncate shrink-0 max-w-[55%] ${isSelected ? 'text-white' : config.color}`}
+              title={file.path}
+            >
+              {pathBasename(file.path)}
+            </span>
+            <span
+              className={`flex-1 text-[11px] truncate ${isSelected ? 'text-white/70' : 'text-text-tertiary'}`}
+              title={file.path}
+            >
+              {displayLocation(repoPath, file.path)}
+            </span>
+          </button>
           {file.status !== 'deleted' && (
             <button
+              type="button"
+              aria-label={`Open diff of ${file.path} in editor`}
               onClick={(e) => {
                 e.stopPropagation();
                 void openDiffTab(joinRepoPath(repoPath, file.path), repoPath, file.path);
               }}
-              className={`shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-fill-active ${
+              className={`shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-fill-active ${
                 isSelected ? 'text-white/80 hover:text-white' : 'text-text-tertiary hover:text-text-primary'
               }`}
               title="Open diff in editor"
@@ -369,8 +381,10 @@ export function ChangelistSection({
             </button>
           )}
           <button
+            type="button"
+            aria-label={`${file.status === 'untracked' ? 'Delete untracked file' : 'Discard all changes in'} ${file.path}`}
             onClick={(e) => { e.stopPropagation(); onDiscard(file); }}
-            className={`shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500/20 hover:text-red-400 ${
+            className={`shrink-0 p-0.5 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-red-500/20 hover:text-red-400 ${
               isSelected ? 'text-white/80' : 'text-text-tertiary'
             }`}
             title={file.status === 'untracked' ? 'Delete untracked file' : 'Discard all changes'}
