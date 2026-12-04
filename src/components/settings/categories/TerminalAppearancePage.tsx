@@ -7,7 +7,7 @@ import { TerminalAppearancePreview } from '../../TerminalAppearancePreview';
 import { registerSetting } from '../index';
 
 const cat = { group: 'terminal', page: 'appearance' } as const;
-['font-family', 'font-size', 'line-height', 'cursor-style', 'cursor-blink', 'scrollback', 'theme', 'bidi', 'scrollbar'].forEach(
+['font-family', 'font-size', 'line-height', 'cursor-style', 'cursor-blink', 'scrollback', 'theme', 'scrollbar', 'legacy-unicode-widths'].forEach(
   (id) => registerSetting({ category: cat, id, label: id.replace(/-/g, ' '), keywords: ['xterm', 'terminal', id] })
 );
 
@@ -27,12 +27,12 @@ export default function TerminalAppearancePage() {
   const terminalCursorBlink = useAppStore((s) => s.terminalCursorBlink);
   const terminalScrollback = useAppStore((s) => s.terminalScrollback);
   const terminalTheme = useAppStore((s) => s.terminalTheme);
-  const terminalBidi = useAppStore((s) => s.terminalBidi);
   const terminalScrollbarMode = useAppStore((s) => s.terminalScrollbarMode);
+  const terminalLegacyUnicodeWidths = useAppStore((s) => s.terminalLegacyUnicodeWidths);
   const {
     setTerminalFontFamily, setTerminalFontSize, setTerminalLineHeight,
     setTerminalCursorStyle, setTerminalCursorBlink, setTerminalScrollback,
-    setTerminalTheme, setTerminalBidi, setTerminalScrollbarMode,
+    setTerminalTheme, setTerminalScrollbarMode, setTerminalLegacyUnicodeWidths,
   } = useAppStore.getState();
 
   return (
@@ -118,8 +118,11 @@ export default function TerminalAppearancePage() {
             ]}
           />
         </SettingRow>
-        <SettingRow label="BiDi rendering" description="RTL support (Hebrew/Arabic/Persian). Reattaches open terminals.">
-          <Toggle value={terminalBidi} onChange={setTerminalBidi} />
+        <SettingRow
+          label="Legacy character widths"
+          description="Count emoji as one column (Unicode 6). Only for older programs that misalign emoji. Reattaches open terminals."
+        >
+          <Toggle value={terminalLegacyUnicodeWidths} onChange={setTerminalLegacyUnicodeWidths} />
         </SettingRow>
       </PageSection>
     </div>

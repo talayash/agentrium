@@ -141,8 +141,9 @@ interface AppState {
   terminalCursorBlink: boolean;
   terminalScrollback: number;
   terminalTheme: TerminalThemeName;
-  terminalBidi: boolean;
   terminalScrollbarMode: TerminalScrollbarMode;
+  /** Unicode 6 cell widths (emoji = 1 column) instead of the Unicode 11 default. */
+  terminalLegacyUnicodeWidths: boolean;
 
   // Appearance & Behavior (NEW v1.22.0)
   themeMode: ThemeMode;
@@ -413,8 +414,8 @@ interface AppState {
   setTerminalCursorBlink: (enabled: boolean) => void;
   setTerminalScrollback: (lines: number) => void;
   setTerminalTheme: (theme: TerminalThemeName) => void;
-  setTerminalBidi: (enabled: boolean) => void;
   setTerminalScrollbarMode: (mode: TerminalScrollbarMode) => void;
+  setTerminalLegacyUnicodeWidths: (enabled: boolean) => void;
 
   // Appearance & Behavior setters (NEW v1.22.0)
   setThemeMode: (mode: ThemeMode) => void;
@@ -684,8 +685,8 @@ export const useAppStore = create<AppState>()(
       terminalCursorBlink: true,
       terminalScrollback: 50000,
       terminalTheme: 'auto' as TerminalThemeName, // follow the app's light/dark appearance
-      terminalBidi: false,
       terminalScrollbarMode: 'auto-hide' as TerminalScrollbarMode,
+      terminalLegacyUnicodeWidths: false,
 
       // Appearance & Behavior defaults (NEW v1.22.0)
       themeMode: 'dark' as ThemeMode, // Midnight dark is the signature default
@@ -920,8 +921,8 @@ export const useAppStore = create<AppState>()(
       setTerminalCursorBlink: (enabled) => set({ terminalCursorBlink: enabled }),
       setTerminalScrollback: (lines) => set({ terminalScrollback: Math.max(100, Math.min(1000000, Math.round(lines))) }),
       setTerminalTheme: (theme) => set({ terminalTheme: theme }),
-      setTerminalBidi: (enabled) => set({ terminalBidi: enabled }),
       setTerminalScrollbarMode: (mode) => set({ terminalScrollbarMode: mode }),
+      setTerminalLegacyUnicodeWidths: (enabled) => set({ terminalLegacyUnicodeWidths: enabled }),
 
       // Appearance & Behavior setters (NEW v1.22.0).
       // Numeric setters clamp; string setters validate shape and fall back.
@@ -1526,8 +1527,8 @@ export const useAppStore = create<AppState>()(
         terminalCursorBlink: state.terminalCursorBlink,
         terminalScrollback: state.terminalScrollback,
         terminalTheme: state.terminalTheme,
-        terminalBidi: state.terminalBidi,
         terminalScrollbarMode: state.terminalScrollbarMode,
+        terminalLegacyUnicodeWidths: state.terminalLegacyUnicodeWidths,
         explorerHeightRatio: state.explorerHeightRatio,
         toolsCollapsed: state.toolsCollapsed,
         sessionsCollapsed: state.sessionsCollapsed,
