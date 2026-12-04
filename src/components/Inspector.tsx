@@ -1,4 +1,4 @@
-import { X, FileDiff, FolderOpen, Lightbulb, GraduationCap } from 'lucide-react';
+import { X, GitCompareArrows, LayoutTemplate, Lightbulb, GraduationCap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useLearnStore } from '../store/learnStore';
@@ -7,14 +7,16 @@ import { FileChangesPanel } from './FileChangesPanel';
 import { WorkspacesPanel } from './WorkspacesPanel';
 import { HintsPanel } from './HintsPanel';
 import { LearnPanel } from './learn/LearnPanel';
+import { Tooltip } from './ui/Tooltip';
 
 type InspectorTab = 'changes' | 'workspaces' | 'commands' | 'learn';
 
-const TABS: { id: InspectorTab; label: string; Icon: LucideIcon; tone: 'file' | 'idea' }[] = [
-  { id: 'changes', label: 'Changes', Icon: FileDiff, tone: 'file' },
-  { id: 'workspaces', label: 'Workspaces', Icon: FolderOpen, tone: 'file' },
+// One tone per tab so the active one is recognisable by colour alone.
+const TABS: { id: InspectorTab; label: string; Icon: LucideIcon; tone: 'git' | 'file' | 'idea' | 'web' }[] = [
+  { id: 'changes', label: 'Changes', Icon: GitCompareArrows, tone: 'git' },
+  { id: 'workspaces', label: 'Workspaces', Icon: LayoutTemplate, tone: 'file' },
   { id: 'commands', label: 'Commands', Icon: Lightbulb, tone: 'idea' },
-  { id: 'learn', label: 'Learn', Icon: GraduationCap, tone: 'idea' },
+  { id: 'learn', label: 'Learn', Icon: GraduationCap, tone: 'web' },
 ];
 
 /**
@@ -56,36 +58,38 @@ export function Inspector() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-1 p-2 border-b border-[var(--seam)]">
-        {TABS.filter((t) => t.id !== 'learn' || learnEnabled).map(({ id, label, Icon, tone }) => {
-          const on = active === id;
-          return (
-            <button
-              key={id}
-              onClick={() => openTab(id)}
-              aria-pressed={on}
-              data-tone={tone}
-              className={`tone-tab flex-1 h-8 rounded-lg flex items-center justify-center gap-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-100 ${
-                on
-                  ? 'text-text-primary'
-                  : 'text-text-tertiary hover:text-text-primary hover:bg-fill-hover'
-              }`}
-            >
-              <Icon size={13} strokeWidth={1.9} />
-              {label}
-              {id === 'learn' && unseen > 0 && (
-                <span className="ml-0.5 px-1.5 rounded-full bg-accent-primary/15 text-text-primary text-[10px] font-semibold">{unseen}</span>
-              )}
-            </button>
-          );
-        })}
-        <button
-          onClick={close}
-          aria-label="Close inspector"
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-fill-hover active:scale-95 transition-[background-color,color,transform] duration-100"
-        >
-          <X size={14} />
-        </button>
+      {/* Same recessed track as the sidebar navigator; only the active tab
+          shows its name so the row always fits (`.inspector-tab*`). */}
+      <div className="flex items-center gap-1.5 p-2">
+        <div className="inspector-tabs flex-1 min-w-0" role="group" aria-label="Inspector">
+          {TABS.filter((t) => t.id !== 'learn' || learnEnabled).map(({ id, label, Icon, tone }) => {
+            const on = active === id;
+            return (
+              <Tooltip key={id} label={label} disabled={on}>
+                <button
+                  onClick={() => openTab(id)}
+                  aria-pressed={on}
+                  aria-label={label}
+                  data-tone={tone}
+                  className="inspector-tab"
+                >
+                  <Icon size={14} strokeWidth={on ? 2 : 1.75} />
+                  {on && <span className="inspector-tab-label">{label}</span>}
+                  {id === 'learn' && unseen > 0 && <span className="inspector-tab-badge">{unseen}</span>}
+                </button>
+              </Tooltip>
+            );
+          })}
+        </div>
+        <Tooltip label="Close inspector">
+          <button
+            onClick={close}
+            aria-label="Close inspector"
+            className="w-7 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-text-tertiary hover:text-text-secondary hover:bg-fill-hover active:scale-95 transition-[background-color,color,transform] duration-100"
+          >
+            <X size={14} />
+          </button>
+        </Tooltip>
       </div>
       <div className="flex-1 min-h-0 overflow-hidden">
         {active === 'changes' && <FileChangesPanel />}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Terminal, FolderTree, History, Plus, ChevronsRight, ChevronsLeft, ChevronDown, Settings, GitBranch, Flag, UserCog, Workflow, LayoutList } from 'lucide-react';
+import { TerminalSquare, FolderOpen, History, Plus, ChevronsRight, ChevronsLeft, ChevronDown, Settings, GitBranch, Flag, UserCog, Workflow, LayoutList } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import type { SidebarNav } from '../store/appStore';
@@ -23,8 +23,8 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { id: 'sessions', label: 'Sessions', Icon: Terminal, hue: 'sessions' },
-  { id: 'files', label: 'Files', Icon: FolderTree, hue: 'files' },
+  { id: 'sessions', label: 'Sessions', Icon: TerminalSquare, hue: 'sessions' },
+  { id: 'files', label: 'Files', Icon: FolderOpen, hue: 'files' },
   { id: 'history', label: 'History', Icon: History, hue: 'history' },
 ];
 
@@ -110,8 +110,9 @@ export function Sidebar() {
       {/* Navigator switcher + collapse control (the collapse affordance lives
           IN the sidebar - the titlebar logo is a brand mark, not a toggle). */}
       <div className="flex gap-1 p-2 items-center">
-        {/* Same recessed track + raised thumb as the toolbar's view switch,
-            but each glyph keeps its own hue (`.sidebar-nav*` in index.css). */}
+        {/* Same recessed track as the toolbar's view switch; glyphs are
+            neutral at rest and the active tab is tinted with its own hue
+            (`.sidebar-nav*` in index.css). */}
         <div className="sidebar-nav flex-1 min-w-0" role="group" aria-label="Navigator">
           {NAV.map(({ id, label, Icon, hue }) => {
             const on = nav === id;
@@ -146,14 +147,14 @@ export function Sidebar() {
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {nav === 'sessions' && (
           <>
-            <div className="flex items-center gap-1.5 px-4 pt-1 pb-1.5 text-text-tertiary text-[11px] font-semibold uppercase tracking-[0.06em]">
+            <div className="flex items-center gap-1.5 px-4 pt-2 pb-2 text-text-secondary text-[12px] font-semibold">
               Sessions
               {sessionCount > 0 && (
-                <span className="text-text-tertiary/70 text-[10.5px] tabular-nums normal-case tracking-normal font-normal">
+                <span className="text-text-tertiary text-[12px] tabular-nums font-medium">
                   {sessionCount}
                 </span>
               )}
-              <div className="ml-auto flex gap-0.5 normal-case tracking-normal font-medium" role="radiogroup" aria-label="Session filter">
+              <div className="ml-auto flex gap-0.5 font-medium" role="radiogroup" aria-label="Session filter">
                 {(['all', 'tasks'] as const).map((f) => (
                   <button
                     key={f}
@@ -194,8 +195,9 @@ export function Sidebar() {
       </div>
 
       {/* One row: split New Session (Task / Race in its menu) + Profiles and
-          Settings as icons, so the session list keeps the vertical space. */}
-      <div className="sidebar-footer p-2 flex items-center gap-1.5">
+          Settings as icons, so the session list keeps the vertical space.
+          Neutral, not accent: the selected session is the focal point. */}
+      <div className="sidebar-footer p-2 flex items-center gap-1.5 border-t border-[var(--seam)]">
         <NewSessionSplitButton
           onNewSession={openNewTerminalModal}
           onNewTask={openNewTaskModal}
@@ -209,8 +211,7 @@ export function Sidebar() {
             // through would be read as a profileId and open the focused editor.
             onClick={(e) => { e.currentTarget.blur(); openProfileModal(); }}
             aria-label="Profiles"
-            data-tone="user"
-            className="tone-btn w-9 h-9 flex items-center justify-center rounded-full flex-shrink-0 transition-colors"
+            className="sidebar-foot-btn"
           >
             <UserCog size={16} strokeWidth={1.75} />
           </button>
@@ -220,8 +221,7 @@ export function Sidebar() {
             onClick={openSettings}
             aria-label="Settings"
             aria-keyshortcuts="Control+,"
-            data-tone="user"
-            className="tone-btn w-9 h-9 flex items-center justify-center rounded-full flex-shrink-0 transition-colors"
+            className="sidebar-foot-btn"
           >
             <Settings size={16} strokeWidth={1.75} />
           </button>
@@ -296,22 +296,22 @@ function NewSessionSplitButton({ onNewSession, onNewTask, onNewRace, onNewOrches
           </button>
         </div>
       )}
-      <div className="glass-capsule glass-capsule-accent w-full h-9">
+      <div className="new-session-split w-full h-9">
         <button
           onClick={(e) => { e.currentTarget.blur(); setOpen(false); onNewSession(); }}
           aria-label="New Session"
-          className="flex-1 min-w-0 h-8 rounded-full flex items-center justify-center gap-1.5 whitespace-nowrap overflow-hidden text-white text-[13px] font-semibold active:translate-y-px transition-transform duration-100"
+          className="new-session-main"
         >
-          <Plus size={15} strokeWidth={2.5} className="flex-shrink-0" />
+          <Plus size={15} strokeWidth={2.25} className="flex-shrink-0 text-accent-primary" />
           <span>New<span className="new-session-word"> Session</span></span>
         </button>
-        <span className="w-px h-5 bg-white/30 flex-shrink-0" aria-hidden="true" />
+        <span className="w-px h-4 bg-seam-strong flex-shrink-0" aria-hidden="true" />
         <button
           onClick={() => setOpen((v) => !v)}
           aria-label="More ways to start"
           aria-haspopup="menu"
           aria-expanded={open}
-          className="w-7 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white flex-shrink-0"
+          className="new-session-caret"
         >
           <ChevronDown size={14} strokeWidth={2.25} className={`transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
         </button>

@@ -42,7 +42,8 @@ describe('title bar grid toggle', () => {
     const track = screen.getByRole('group', { name: 'Panels' });
     const buttons = Array.from(track.querySelectorAll('button'));
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Open browser', 'Toggle Grid View', 'Open Inspector']);
-    expect(buttons.map((b) => b.querySelector('.toolbar-toggle-label')?.textContent)).toEqual(['Browser', 'Grid', 'Inspector']);
+    // Icon-only: the name lives in aria-label (and the tooltip), not in visible text.
+    expect(buttons.map((b) => b.querySelector('.toolbar-toggle-label'))).toEqual([null, null, null]);
   });
 
   it('reflects and toggles grid mode', () => {

@@ -105,11 +105,11 @@ describe('session card selection', () => {
   const stripe = () => card().querySelector('.session-selected-stripe');
   const outline = () => card().querySelector('.session-attention-outline');
 
-  it('marks the selected card with a static stripe and tint, not a thin border', () => {
+  it('marks the selected card with a static stripe on a lighter row, not a border', () => {
     render(<SessionCards />);
     expect(card().dataset.selected).toBe('true');
     expect(stripe()).not.toBeNull();
-    expect(card().classList.contains('bg-accent-primary/18')).toBe(true);
+    expect(card().classList.contains('session-card-selected')).toBe(true);
     expect(card().classList.contains('ring-1')).toBe(false);
     expect(outline()).toBeNull();
   });

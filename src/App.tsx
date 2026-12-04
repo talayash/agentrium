@@ -1115,7 +1115,7 @@ function App() {
             <AnimatePresence mode="wait">
               {sidebarOpen && (
                 <div
-                  className="h-full overflow-hidden rounded-[var(--radius-card)] shadow-elevation-3 material-lens flex flex-col transition-all duration-200 ease-out"
+                  className="h-full overflow-hidden rounded-[var(--radius-card)] shadow-elevation-3 sidebar-slab flex flex-col transition-all duration-200 ease-out"
                   style={{ width: sidebarCollapsed ? 'var(--w-rail)' : sidebarWidth, flexShrink: 0 }}
                 >
                   <SidebarWindowHeader collapsed={sidebarCollapsed} />
