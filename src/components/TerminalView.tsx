@@ -20,6 +20,7 @@ import { openTerminalLink } from '../lib/terminalLinks';
 import { classifyPasteInput } from '../lib/pasteWarning';
 import { toBracketedPaste } from '../lib/bracketedPaste';
 import { decideCtrlC } from '../lib/ctrlCAction';
+import { shiftEnterSequence } from '../lib/shiftEnter';
 import { matchesKeyCode } from '../lib/keymap';
 import { resolveAppTheme, prefersLightScheme } from '../lib/appTheme';
 import { isVisibilityHidden } from '../utils/dragDrop';
@@ -412,6 +413,20 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
       // autocomplete and mode switching. `e.key === 'Tab'` is safe across
       // layouts (Tab isn't remapped by non-Latin layouts).
       if (isCtrl && e.key === 'Tab') {
+        return false;
+      }
+
+      // Shift+Enter: xterm sends a bare CR for it, same as Enter, so Claude
+      // Code submitted instead of inserting a newline. See lib/shiftEnter.ts.
+      // Swallow keypress/keyup too so xterm never emits its own CR.
+      const newline = shiftEnterSequence(e, useTerminalStore.getState().terminals.get(terminalId)?.config.agent);
+      if (newline !== null) {
+        if (e.type === 'keydown') {
+          e.preventDefault();
+          writeToTerminal(terminalId, newline).catch((err) => {
+            console.error(`Failed to write to terminal ${terminalId}:`, err); reportInvokeFailure('write_to_terminal', err);
+          });
+        }
         return false;
       }
 
