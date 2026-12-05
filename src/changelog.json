@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.45.1",
+    "date": "2026-12-05",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Shift+Enter adds a new line in Claude Code",
+        "description": "In a Claude Code session, Shift+Enter now starts a new line in your prompt instead of sending it. Plain shell tabs keep the usual Enter."
+      },
+      {
+        "title": "Cleaner emoji in the terminal",
+        "description": "Emoji now take two columns, so Claude Code's status line no longer leaves stray blocks behind. The BiDi toggle is replaced by an opt-in Legacy character widths setting."
+      },
+      {
+        "title": "Clean window corners on Windows 11",
+        "description": "The window corners now match the Windows 11 frame, with square corners when maximized."
+      }
+    ]
+  },
+  {
     "version": "1.45.0",
     "date": "2026-12-04",
     "features": [
