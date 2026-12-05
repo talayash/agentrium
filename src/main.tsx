@@ -4,6 +4,7 @@ import App from './App';
 import './index.css';
 import { isCancellationError, reportError } from './lib/errorReporter';
 import { installConfirmShim } from './lib/confirmDialog';
+import { installWindowFrameSync } from './lib/windowFrame';
 
 // Known-benign browser warnings that fire constantly during layout work
 // (e.g. xterm.js + Framer Motion resizing). Filtering here avoids polluting
@@ -35,6 +36,9 @@ window.addEventListener('unhandledrejection', (e) => {
 // Before anything can render an editor: tauri-plugin-dialog's injected
 // window.confirm invokes a command the plugin no longer registers.
 installConfirmShim();
+
+// Match the CSS window corners to the OS frame before the first paint.
+installWindowFrameSync();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

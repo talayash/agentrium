@@ -394,6 +394,18 @@
   /* Specular hot-spot: light source fixed top-left, like real glass. */
   --glass-hotspot: radial-gradient(120% 45% at 18% 0%, rgba(255, 255, 255, 0.09), transparent 60%);
 }
+/* Windows 11: DWM clips the undecorated window to its own 8px corner (the
+   value scales with DPI just like CSS px). Any larger CSS radius leaves a
+   sliver of the native frame between the two curves, so match it exactly.
+   Maximized windows get square corners from DWM, so the root goes square too;
+   the cards keep their radius. Attributes set by src/lib/windowFrame.ts. */
+:root[data-platform="windows"] {
+  --radius-window: 8px;
+}
+:root[data-platform="windows"][data-maximized="true"] {
+  --radius-window: 0px;
+  --radius-card: calc(8px - var(--inset-window));
+}
 :root[data-theme="light"] {
   /* Darker VCS text for light surfaces (each >= 5.7:1 on its diff row tint). */
   --vcs-added: #15692E;
