@@ -88,10 +88,11 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
   const setXterm = useTerminalStore.getState().setXterm;
   const stashTerminalBuffer = useTerminalStore.getState().stashTerminalBuffer;
 
-  // Terminal appearance settings (issue #21). Scrollback and BiDi need a
-  // recreate when they change (xterm caches buffer at construction; the
-  // Unicode11 addon attaches once), so they're part of the construction effect's
-  // dep list. The other six are live-applied in the second effect below.
+  // Terminal appearance settings (issue #21). Scrollback and the Unicode
+  // width version need a recreate when they change (xterm caches the buffer
+  // at construction, and widths already laid out in it would not reflow), so
+  // they're part of the construction effect's dep list. The other six are
+  // live-applied in the second effect below.
   const fontFamily = useAppStore((s) => s.terminalFontFamily);
   const fontSize = useAppStore((s) => s.terminalFontSize);
   const lineHeight = useAppStore((s) => s.terminalLineHeight);
@@ -104,8 +105,8 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
   // effect re-runs the moment the user flips light/dark and 'auto' follows.
   const themeMode = useAppStore((s) => s.themeMode);
   const effectiveAppTheme = resolveAppTheme(themeMode, prefersLightScheme());
-  const bidi = useAppStore((s) => s.terminalBidi);
   const scrollbarMode = useAppStore((s) => s.terminalScrollbarMode);
+  const legacyUnicodeWidths = useAppStore((s) => s.terminalLegacyUnicodeWidths);
 
   const toggleSearch = useCallback(() => {
     setSearchVisible(prev => !prev);
@@ -166,8 +167,8 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     // Initial options come from the appStore (issue #21). The first effect
     // owns construction; the second effect below live-applies the six options
     // that don't require a recreate (font, size, line-height, cursor, theme).
-    // Scrollback and BiDi DO require a recreate, so they appear in this
-    // effect's deps.
+    // Scrollback and the Unicode width version DO require a recreate, so
+    // they appear in this effect's deps.
     const terminal = new Terminal({
       // Pass the app appearance explicitly rather than letting
       // resolveTerminalTheme fall back to a DOM read: on first mount this
@@ -208,15 +209,19 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     fitAddonRef.current = fitAddon;
     serializeAddonRef.current = serializeAddon;
 
-    // BiDi (issue #21): opt-in Unicode11 addon enables grapheme-aware width
-    // calculation and the proposed BiDi rendering path in xterm. Off by
-    // default, attached only when the user enables the toggle.
-    if (bidi) {
+    // Unicode 11 cell widths by default. xterm's built-in tables are
+    // Unicode 6, where emoji (🤖 📁 🌿 🧠 ...) are one cell wide, while CLIs
+    // like Claude Code (Ink / string-width) lay them out as two. The mismatch
+    // shifts the cursor one column per emoji, so in-place redraws (status
+    // lines, spinners, progress bars) land in the wrong cells and leave stale
+    // glyphs behind. Matches VS Code's default `unicodeVersion: "11"`; the
+    // legacy setting keeps Unicode 6 for programs built on old width tables.
+    if (!legacyUnicodeWidths) {
       try {
         terminal.loadAddon(new Unicode11Addon());
         terminal.unicode.activeVersion = '11';
       } catch (err) {
-        console.warn('BiDi (Unicode11) addon failed to load:', err);
+        console.warn('Unicode11 addon failed to load:', err);
       }
     }
 
@@ -530,11 +535,12 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     };
     // Intentionally omit store action refs from deps - they are stable via
     // getState() and including them caused the xterm instance to be recreated
-    // on every unrelated store update. `scrollback` and `bidi` ARE in the dep
-    // list because xterm caches the buffer at construction and the Unicode11
-    // addon attaches once - flipping either has to recreate the instance.
+    // on every unrelated store update. `scrollback` and `legacyUnicodeWidths`
+    // ARE in the dep list because xterm caches the buffer at construction and
+    // laid-out widths don't reflow - changing either has to recreate the
+    // instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [terminalId, !!instance, toggleSearch, scrollback, bidi]);
+  }, [terminalId, !!instance, toggleSearch, scrollback, legacyUnicodeWidths]);
 
   // Live-apply the six options that don't require recreate (issue #21).
   // Hidden tabs keep parsing output/history but do not retain a GPU context.
@@ -552,7 +558,7 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
       console.warn('WebGL renderer unavailable, using DOM fallback:', err);
     }
     return () => { addon?.dispose(); addon = null; };
-  }, [isVisible, terminalId, !!instance, scrollback, bidi]);
+  }, [isVisible, terminalId, !!instance, scrollback, legacyUnicodeWidths]);
 
   // After font/size/line-height change, xterm cell metrics shift, so we
   // re-fit and push the new size to the PTY so it knows about the new
@@ -576,7 +582,7 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     const terminal = terminalRef.current;
     if (!container || !terminal || !isVisible) return;
     return attachTerminalScrollbar(container, terminal, scrollbarMode);
-  }, [scrollbarMode, terminalId, !!instance, toggleSearch, scrollback, bidi, isVisible]);
+  }, [scrollbarMode, terminalId, !!instance, toggleSearch, scrollback, legacyUnicodeWidths, isVisible]);
 
   // OS → terminal file drag-drop. Tauri intercepts drag events at the window
   // level and delivers physical-pixel positions, so we hit-test against this

@@ -6,8 +6,7 @@ import { useAppStore } from '../store/appStore';
 import { resolveTerminalTheme } from '../lib/terminalThemes';
 import '@xterm/xterm/css/xterm.css';
 
-// Sample content shown in the preview. The arrows on the last line make the
-// BiDi toggle visible - Unicode11 + RTL rendering reorders them.
+// Sample content shown in the preview.
 const SAMPLE_LINES = [
   '\x1b[38;5;39m$\x1b[0m npm run dev',
   '\x1b[38;5;46m[INFO]\x1b[0m vite ready in 921 ms',
@@ -26,7 +25,7 @@ export function TerminalAppearancePreview() {
   const cursorStyle = useAppStore((s) => s.terminalCursorStyle);
   const cursorBlink = useAppStore((s) => s.terminalCursorBlink);
   const themeName = useAppStore((s) => s.terminalTheme);
-  const bidi = useAppStore((s) => s.terminalBidi);
+  const legacyUnicodeWidths = useAppStore((s) => s.terminalLegacyUnicodeWidths);
   // Re-resolve 'auto' when the app appearance flips while Settings is open.
   const themeMode = useAppStore((s) => s.themeMode);
   const effectiveAppTheme: 'dark' | 'light' = themeMode === 'auto'
@@ -34,7 +33,7 @@ export function TerminalAppearancePreview() {
     : themeMode;
 
   // Construct once; live-apply settings via the second effect. Recreate only
-  // on bidi change (Unicode11 addon attaches once at construction).
+  // when the Unicode width version flips (widths are fixed at write time).
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -55,12 +54,13 @@ export function TerminalAppearancePreview() {
     const fit = new FitAddon();
     terminal.loadAddon(fit);
 
-    if (bidi) {
+    // Same cell widths as TerminalView, so the preview matches.
+    if (!legacyUnicodeWidths) {
       try {
         terminal.loadAddon(new Unicode11Addon());
         terminal.unicode.activeVersion = '11';
       } catch (err) {
-        console.warn('BiDi (Unicode11) addon failed to load in preview:', err);
+        console.warn('Unicode11 addon failed to load in preview:', err);
       }
     }
 
@@ -76,9 +76,9 @@ export function TerminalAppearancePreview() {
       terminalRef.current = null;
       fitRef.current = null;
     };
-    // Recreate only on bidi flip - everything else is live-applied below.
+    // Recreate only on a width-version flip - everything else is live-applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bidi]);
+  }, [legacyUnicodeWidths]);
 
   // Live-apply font / size / line-height / cursor / theme to the existing
   // instance. fit() after font/size/line-height because cell metrics change.
