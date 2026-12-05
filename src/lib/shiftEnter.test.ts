@@ -39,4 +39,15 @@ describe('shiftEnterSequence', () => {
       expect(shiftEnterSequence(key(), agent)).toBeNull();
     },
   );
+
+  // Main-tab shells and script runners are stored with agent 'claude'; only
+  // the claude_args sentinel says no Claude Code is running in them.
+  it.each(['__shell__', '__script__'])('keeps the default in a %s terminal tagged claude', (sentinel) => {
+    expect(shiftEnterSequence(key(), 'claude', [sentinel])).toBeNull();
+  });
+
+  it('still sends ESC+CR when Claude Code runs with ordinary args', () => {
+    expect(shiftEnterSequence(key(), 'claude', ['--model', 'opus'])).toBe('\x1b\r');
+    expect(shiftEnterSequence(key(), 'claude', [])).toBe('\x1b\r');
+  });
 });

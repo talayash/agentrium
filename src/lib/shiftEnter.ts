@@ -8,7 +8,9 @@
 //
 // Scoped to Claude Code on purpose: in a plain shell a leading ESC can mean
 // "revert line" (PSReadLine), and other agent CLIs don't document the
-// sequence. They keep xterm's default \r.
+// sequence. They keep xterm's default \r. Main-tab shells and script runners
+// are stored with agent 'claude' too, so `claudeArgs` (the terminal config's
+// `claude_args`) is checked for the `__shell__` / `__script__` sentinel.
 //
 // Extracted from TerminalView so the rule is unit-testable without an xterm
 // instance, in the same spirit as `decideCtrlC`.
@@ -19,8 +21,16 @@ export const CLAUDE_NEWLINE_SEQUENCE = '\x1b\r';
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey' | 'isComposing'>;
 
-export function shiftEnterSequence(e: KeyInput, agent: AgentKind | undefined): string | null {
+const NON_AGENT_SENTINELS = ['__shell__', '__script__'];
+
+export function shiftEnterSequence(
+  e: KeyInput,
+  agent: AgentKind | undefined,
+  claudeArgs?: readonly string[],
+): string | null {
   if (e.key !== 'Enter' || !e.shiftKey) return null;
   if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return null;
-  return agent === 'claude' ? CLAUDE_NEWLINE_SEQUENCE : null;
+  if (agent !== 'claude') return null;
+  if (NON_AGENT_SENTINELS.includes(claudeArgs?.[0] ?? '')) return null;
+  return CLAUDE_NEWLINE_SEQUENCE;
 }
