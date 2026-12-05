@@ -424,7 +424,8 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
       // Shift+Enter: xterm sends a bare CR for it, same as Enter, so Claude
       // Code submitted instead of inserting a newline. See lib/shiftEnter.ts.
       // Swallow keypress/keyup too so xterm never emits its own CR.
-      const newline = shiftEnterSequence(e, useTerminalStore.getState().terminals.get(terminalId)?.config.agent);
+      const termConfig = useTerminalStore.getState().terminals.get(terminalId)?.config;
+      const newline = shiftEnterSequence(e, termConfig?.agent, termConfig?.claude_args);
       if (newline !== null) {
         if (e.type === 'keydown') {
           e.preventDefault();
