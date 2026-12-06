@@ -1361,6 +1361,33 @@ pub(crate) fn credential_test_request(
     Some((url, headers))
 }
 
+/// The key to send for a credential test. A row that claims a key but has no
+/// Keychain value must fail loudly: sending an empty `x-api-key` makes the
+/// provider answer "x-api-key header is required", which hides the real cause.
+pub(crate) fn key_for_test(has_key: bool, label: &str, stored: Option<String>, store_name: &str) -> Result<String, String> {
+    if !has_key {
+        return Ok(String::new());
+    }
+    match stored {
+        Some(k) if !k.is_empty() => Ok(k),
+        _ => Err(error_reporter::user_err(format!(
+            "Key '{}' is no longer in {}. Re-enter it in Settings > Agents & Keys.",
+            label, store_name
+        ))),
+    }
+}
+
+/// Anthropic answers "x-api-key header is required" (not "invalid x-api-key")
+/// for a recognised key of the wrong kind, such as a Compliance or Admin key
+/// sent to /v1/models. Point the user at the likely cause.
+pub(crate) fn auth_failure_hint(provider: &crate::credentials::Provider, status: u16, body: &str) -> Option<&'static str> {
+    if *provider == crate::credentials::Provider::Anthropic && status == 401 && body.contains("x-api-key header is required") {
+        Some("If this key is a Compliance or Admin key, it cannot call /v1/models. Use a standard API key.")
+    } else {
+        None
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct CredentialTestResult {
     pub ok: bool,
@@ -1474,7 +1501,8 @@ pub async fn test_credential(
         let meta = db_op(&state.db, move |db| db.get_credential(&lookup_id))
             .await?
             .ok_or_else(|| error_reporter::user_err("Key not found"))?;
-        let key = if meta.has_key { state.secrets.get(&key_entry(&id))?.unwrap_or_default() } else { String::new() };
+        let stored = if meta.has_key { state.secrets.get(&key_entry(&id))? } else { None };
+        let key = key_for_test(meta.has_key, &meta.label, stored, state.secrets.display_name())?;
         let endpoint = if meta.has_endpoint { state.secrets.get(&endpoint_entry(&id))? } else { None };
         if meta.provider == Provider::Cursor {
             return Ok(CredentialTestResult { ok: false, detail: "No test endpoint for Cursor; saved anyway".into(), latency_ms: 0 });
@@ -1500,7 +1528,11 @@ pub async fn test_credential(
         let body = resp.text().await.unwrap_or_default();
         if !status.is_success() {
             let snippet: String = body.chars().take(160).collect();
-            return Ok(CredentialTestResult { ok: false, detail: format!("HTTP {} {}", status.as_u16(), snippet.trim()), latency_ms });
+            let mut detail = format!("HTTP {} {}", status.as_u16(), snippet.trim());
+            if let Some(hint) = auth_failure_hint(&meta.provider, status.as_u16(), &body) {
+                detail.push_str(&format!("\n{}", hint));
+            }
+            return Ok(CredentialTestResult { ok: false, detail, latency_ms });
         }
         // Every provider returns a JSON list of models under `data` (OpenAI,
         // Anthropic) or `models` (Google); grab the first id/name.
@@ -6455,6 +6487,27 @@ mod tests {
         assert_eq!(url, "https://generativelanguage.googleapis.com/v1beta/models?key=AIza");
 
         assert!(credential_test_request(&Provider::Cursor, None, "k").is_none());
+    }
+
+    #[test]
+    fn key_for_test_fails_loudly_when_keychain_value_is_missing() {
+        let e = key_for_test(true, "Work", None, "Keychain").unwrap_err();
+        assert!(crate::error_reporter::is_user_error(&e));
+        assert!(e.contains("no longer in Keychain"));
+        assert!(key_for_test(true, "Work", Some(String::new()), "Keychain").is_err());
+        assert_eq!(key_for_test(true, "Work", Some("sk-x".into()), "Keychain").unwrap(), "sk-x");
+        // Endpoint-only credentials (local Ollama etc.) legitimately have no key.
+        assert_eq!(key_for_test(false, "Local", None, "Keychain").unwrap(), "");
+    }
+
+    #[test]
+    fn auth_failure_hint_only_for_anthropic_header_required_401() {
+        use crate::credentials::Provider;
+        let body = r#"{"error":{"message":"x-api-key header is required"}}"#;
+        assert!(auth_failure_hint(&Provider::Anthropic, 401, body).unwrap().contains("Compliance"));
+        assert!(auth_failure_hint(&Provider::Anthropic, 401, r#"{"error":{"message":"invalid x-api-key"}}"#).is_none());
+        assert!(auth_failure_hint(&Provider::Anthropic, 403, body).is_none());
+        assert!(auth_failure_hint(&Provider::OpenAI, 401, body).is_none());
     }
 }
 

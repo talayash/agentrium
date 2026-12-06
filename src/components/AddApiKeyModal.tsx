@@ -220,7 +220,7 @@ export function AddApiKeyModal({ editing }: { editing?: CredentialMeta | null } 
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" icon={<Play size={12} />} onClick={handleTest} loading={testing}>Test connection</Button>
           {test && (
-            <span className={`text-[12px] ${test.ok ? 'text-text-secondary' : 'text-error'}`}>
+            <span className={`text-[12px] whitespace-pre-line ${test.ok ? 'text-text-secondary' : 'text-error'}`}>
               {test.ok ? <>Authenticated · <span className="font-mono text-text-primary">{test.detail}</span> · {test.latency_ms} ms</> : test.detail}
             </span>
           )}
