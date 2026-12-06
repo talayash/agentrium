@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.45.2",
+    "date": "2026-12-06",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Clearer API key test errors",
+        "description": "Test connection now tells you when a saved key is missing from your keychain, and when an Anthropic key is the wrong kind (such as a Compliance or Admin key)."
+      }
+    ]
+  },
+  {
     "version": "1.45.1",
     "date": "2026-12-05",
     "features": [
