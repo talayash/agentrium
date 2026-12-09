@@ -27,6 +27,7 @@ import { PrChip } from './PrChip';
 import { ContextBar } from './ContextMeter';
 import { cleanUpPrSessions, cleanupToastMessage } from '../lib/prCleanup';
 import { useSessionAttentionStore } from '../store/sessionAttentionStore';
+import { useActivityStore } from '../store/activityStore';
 
 // Soft per-agent tint for the card badge (Apple-clean, theme-aware via /alpha).
 const AGENT_TINT: Record<BuiltinAgentKind, string> = {
@@ -79,6 +80,7 @@ interface CardContextMenuState {
 export function SessionCards() {
   const terminals = useTerminalStore((s) => s.terminals);
   const pendingAttention = useSessionAttentionStore((s) => s.pending);
+  const activities = useActivityStore((s) => s.activities);
   const terminalStates = useTerminalStore((s) => s.terminalStates);
   const activeTerminalId = useTerminalStore((s) => s.activeTerminalId);
   const metrics = useTerminalStore((s) => s.terminalMetrics);
@@ -277,6 +279,9 @@ export function SessionCards() {
         const dir = basename(t.config.working_directory);
         const name = sessionDisplayName(t);
         const gitInfo = gitInfoCache.get(id);
+        // While working, the folder name gives way to what the agent is
+        // doing. Same row, so the card never changes height.
+        const activity = busy ? activities.get(id) : undefined;
         return (
           <Reorder.Item
             key={id}
@@ -400,7 +405,9 @@ export function SessionCards() {
               </Tooltip>
             )}
             <div className="mt-1 flex items-center gap-2 text-[11px] text-text-tertiary">
-              {dir && <span className="truncate">{dir}</span>}
+              {activity
+                ? <span className="truncate text-text-secondary" title={`${activity} in ${dir}`} data-activity>{activity}</span>
+                : dir && <span className="truncate">{dir}</span>}
               {t.config.task ? (
                 <TaskBadge terminalId={id} task={t.config.task} compact />
               ) : gitInfo?.is_git_repo && gitInfo.current_branch && (
