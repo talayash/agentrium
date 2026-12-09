@@ -1063,6 +1063,24 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 .session-needs-attention[data-attention="input"] { --attention: var(--attention-input); }
 .session-attention-label { color: var(--attention); }
 
+/* Switchboard inbox strip: the one place the input colour fills an area, so
+   "an agent is waiting on you" reads before anything else in the sidebar.
+   Replies stay neutral: no option (Yes / No) is styled as the default. */
+.inbox-strip {
+  background: color-mix(in srgb, var(--attention-input) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--attention-input) 28%, transparent);
+}
+.inbox-strip-title { color: var(--attention-input); }
+.inbox-strip-question { color: color-mix(in srgb, var(--attention-input) 70%, rgb(var(--text-secondary))); }
+.inbox-reply {
+  color: rgb(var(--text-primary));
+  background: var(--fill-hover);
+  box-shadow: inset 0 0 0 1px var(--seam-strong);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.inbox-reply:hover:not(:disabled) { background: var(--fill-active); }
+.inbox-reply:focus-visible { outline: 2px solid var(--attention-input); outline-offset: 1px; }
+
 .session-attention-outline {
   position: absolute;
   inset: 0;
