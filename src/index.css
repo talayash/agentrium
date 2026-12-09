@@ -1569,3 +1569,75 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
   color: rgb(var(--text-tertiary));
   font-size: 0.9em;
 }
+.md-preview .md-mermaid {
+  position: relative;
+  margin: 0 0 1em;
+  border-radius: 8px;
+  border: 1px solid var(--seam);
+  background: var(--elevation-1);
+}
+.md-preview .md-mermaid-canvas { padding: 16px; overflow: auto; max-height: 80vh; }
+/* Block + auto margins: centred when it fits, scrollable from the left edge when it does not. */
+.md-preview .md-mermaid-canvas svg { display: block; margin: 0 auto; }
+.md-preview .md-mermaid-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--elevation-2);
+  border: 1px solid var(--seam);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.md-preview .md-mermaid:hover .md-mermaid-tools,
+.md-preview .md-mermaid-tools:focus-within { opacity: 1; }
+.md-preview .md-mermaid-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: rgb(var(--text-secondary));
+  font-size: 10.5px;
+}
+.md-preview .md-mermaid-tools button:hover:not(:disabled) { background: var(--fill-hover); color: rgb(var(--text-primary)); }
+.md-preview .md-mermaid-tools button:disabled { opacity: 0.4; }
+.md-preview .md-mermaid-zoom-label { min-width: 38px !important; font-variant-numeric: tabular-nums; }
+.md-preview .md-mermaid-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 64px;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.9em;
+}
+.md-preview .md-mermaid-error {
+  margin: 0 0 1em;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #f87171 45%, transparent);
+  background: color-mix(in srgb, #f87171 8%, transparent);
+}
+.md-preview .md-mermaid-error p { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: #f87171; font-weight: 600; }
+.md-preview .md-mermaid-error pre { margin: 6px 0 0; white-space: pre-wrap; }
+/* Mermaid lays a diagram out by measuring its labels right after styling them.
+   The reduce-motion cascade above turns every style change into a 1 ms
+   transition, so those measurements read pre-change values and the layout
+   explodes. Same specificity, later in the file: wins over the cascade. */
+:root [id^="dagentrium-mermaid-"],
+:root [id^="dagentrium-mermaid-"] *,
+:root [id^="dagentrium-mermaid-"] *::before,
+:root [id^="dagentrium-mermaid-"] *::after,
+:root .md-mermaid-canvas *,
+:root .md-mermaid-canvas *::before,
+:root .md-mermaid-canvas *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+}

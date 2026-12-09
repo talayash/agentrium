@@ -29,6 +29,7 @@
     "framer-motion": "^10.16.0",
     "lucide-react": "^0.294.0",
     "material-icon-theme": "^5.34.0",
+    "mermaid": "^12.4.1",
     "monaco-editor": "^0.52.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

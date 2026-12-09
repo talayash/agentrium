@@ -1,12 +1,14 @@
-import { isValidElement, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useMemo, useRef } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { invoke } from '@tauri-apps/api/core';
 import { ImageOff } from 'lucide-react';
+import type { Element as HastElement, Root as HastRoot, RootContent as HastNode } from 'hast';
 import { useAppStore } from '../store/appStore';
 import { toast } from '../store/toastStore';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { createSlugger, isMarkdownPath, resolveMarkdownLink } from '../lib/markdownPreview';
+import { MermaidDiagram } from './MermaidDiagram';
 
 interface MarkdownPreviewProps {
   /** Absolute path of the document, used to resolve relative links. */
@@ -14,115 +16,147 @@ interface MarkdownPreviewProps {
   content: string;
 }
 
-function textOf(node: ReactNode): string {
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join('');
-  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
-  return '';
+function hastText(node: HastNode | HastRoot): string {
+  if (node.type === 'text') return node.value;
+  return 'children' in node ? node.children.map(hastText).join('') : '';
 }
 
-type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+/**
+ * Rehype plugin: GitHub-style ids on h1-h6, assigned once per parse so they
+ * never depend on how often (or how many times, in StrictMode) React renders.
+ */
+function rehypeHeadingIds() {
+  return (tree: HastRoot) => {
+    const slug = createSlugger();
+    const walk = (node: HastRoot | HastNode) => {
+      if (node.type === 'element' && /^h[1-6]$/.test(node.tagName)) {
+        node.properties = { ...node.properties, id: slug(hastText(node)) };
+        return;
+      }
+      if ('children' in node) node.children.forEach(walk);
+    };
+    walk(tree);
+  };
+}
+
+/** Source of a ```mermaid fenced block (`pre > code.language-mermaid`), else null. */
+function mermaidSource(pre: HastElement | undefined): string | null {
+  const code = pre?.children.find((c): c is HastElement => c.type === 'element' && c.tagName === 'code');
+  const cls = code?.properties?.className;
+  if (!code || !Array.isArray(cls) || !cls.includes('language-mermaid')) return null;
+  return hastText(code).replace(/\n$/, '');
+}
+
+const REMARK_PLUGINS = [remarkGfm];
+const REHYPE_PLUGINS = [rehypeHeadingIds];
 
 /**
  * Read-only rendering of a Markdown tab (GFM: tables, task lists, strikethrough,
- * autolinks). Raw HTML in the document is never rendered (react-markdown drops
- * it without rehype-raw), and the app CSP only allows local/data images, so
- * remote images show as a labelled placeholder instead of a broken icon.
+ * autolinks, ```mermaid diagrams). Raw HTML in the document is never rendered
+ * (react-markdown drops it without rehype-raw), and the app CSP only allows
+ * local/data images, so remote images show as a labelled placeholder.
+ *
+ * The override components are created once: a new function identity on every
+ * render would make React remount them (and restart every Mermaid render)
+ * whenever the parent re-renders, which it does constantly while terminals
+ * stream output.
  */
 export function MarkdownPreview({ path, content }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  // New slugger every render: heading ids must restart from zero each time.
-  const slug = createSlugger();
+  const pathRef = useRef(path);
+  pathRef.current = path;
 
-  const heading = (Tag: HeadingTag) =>
-    function Heading({ children, node: _node, ...rest }: ComponentPropsWithoutRef<HeadingTag> & { node?: unknown }) {
-      return <Tag id={slug(textOf(children))} {...rest}>{children}</Tag>;
+  const components = useMemo<Components>(() => {
+    const scrollToAnchor = (id: string) => {
+      const root = containerRef.current;
+      if (!root) return;
+      const withId = Array.from(root.querySelectorAll<HTMLElement>('[id]'));
+      const el = withId.find((e) => e.id === id) ?? withId.find((e) => e.id === id.toLowerCase());
+      el?.scrollIntoView({ block: 'start' });
     };
 
-  const scrollToAnchor = (id: string) => {
-    const root = containerRef.current;
-    if (!root) return;
-    const withId = Array.from(root.querySelectorAll<HTMLElement>('[id]'));
-    const el = withId.find((e) => e.id === id) ?? withId.find((e) => e.id === id.toLowerCase());
-    el?.scrollIntoView({ block: 'start' });
-  };
-
-  const openLink = (href: string | undefined) => {
-    const target = resolveMarkdownLink(href, path);
-    switch (target.kind) {
-      case 'anchor':
-        scrollToAnchor(target.id);
-        return;
-      case 'external':
-        invoke('open_external_url', { url: target.url }).catch((err) => {
-          toast.error('Could not open link', typeof err === 'string' ? err : 'Unknown error');
-          reportInvokeFailure('open_external_url', err);
-        });
-        return;
-      case 'file': {
-        const { openFileTab, setFileTabMode } = useAppStore.getState();
-        void openFileTab(target.path).then(() => {
-          // Following a link between docs keeps the reading view.
-          if (isMarkdownPath(target.path)) setFileTabMode(target.path, 'preview');
-        });
-        return;
+    const openLink = (href: string | undefined) => {
+      const target = resolveMarkdownLink(href, pathRef.current);
+      switch (target.kind) {
+        case 'anchor':
+          scrollToAnchor(target.id);
+          return;
+        case 'external':
+          invoke('open_external_url', { url: target.url }).catch((err) => {
+            toast.error('Could not open link', typeof err === 'string' ? err : 'Unknown error');
+            reportInvokeFailure('open_external_url', err);
+          });
+          return;
+        case 'file': {
+          const { openFileTab, setFileTabMode } = useAppStore.getState();
+          void openFileTab(target.path).then(() => {
+            // Following a link between docs keeps the reading view.
+            if (isMarkdownPath(target.path)) setFileTabMode(target.path, 'preview');
+          });
+          return;
+        }
+        case 'unsupported':
+          toast.info('Link not supported in preview', href ?? '');
       }
-      case 'unsupported':
-        toast.info('Link not supported in preview', href ?? '');
-    }
-  };
+    };
 
-  const components: Components = {
-    h1: heading('h1'),
-    h2: heading('h2'),
-    h3: heading('h3'),
-    h4: heading('h4'),
-    h5: heading('h5'),
-    h6: heading('h6'),
-    a({ href, children, node: _node, ...rest }) {
-      return (
-        <a
-          {...rest}
-          href={href}
-          title={href}
-          onClick={(e) => {
-            e.preventDefault();
-            openLink(href);
-          }}
-        >
-          {children}
-        </a>
-      );
-    },
-    img({ src, alt }) {
-      const source = typeof src === 'string' ? src : '';
-      if (source.startsWith('data:image/')) return <img src={source} alt={alt ?? ''} />;
-      return (
-        <span className="md-image-placeholder" title={source}>
-          <ImageOff size={12} strokeWidth={1.75} aria-hidden />
-          {alt || 'image'}
-        </span>
-      );
-    },
-    table({ children, node: _node, ...rest }) {
-      return (
-        <div className="md-table-wrap">
-          <table {...rest}>{children}</table>
-        </div>
-      );
-    },
-  };
+    return {
+      a({ href, children, node: _node, ...rest }) {
+        return (
+          <a
+            {...rest}
+            href={href}
+            title={href}
+            onClick={(e) => {
+              e.preventDefault();
+              openLink(href);
+            }}
+          >
+            {children}
+          </a>
+        );
+      },
+      img({ src, alt }) {
+        const source = typeof src === 'string' ? src : '';
+        if (source.startsWith('data:image/')) return <img src={source} alt={alt ?? ''} />;
+        return (
+          <span className="md-image-placeholder" title={source}>
+            <ImageOff size={12} strokeWidth={1.75} aria-hidden />
+            {alt || 'image'}
+          </span>
+        );
+      },
+      pre({ children, node, ...rest }) {
+        const mermaid = mermaidSource(node);
+        if (mermaid !== null) return <MermaidDiagram code={mermaid} />;
+        return <pre {...rest}>{children}</pre>;
+      },
+      table({ children, node: _node, ...rest }) {
+        return (
+          <div className="md-table-wrap">
+            <table {...rest}>{children}</table>
+          </div>
+        );
+      },
+    };
+  }, []);
+
+  // Re-parse only when the text changes, not on every parent render.
+  const rendered = useMemo(
+    () => (
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS} components={components}>
+        {content}
+      </ReactMarkdown>
+    ),
+    [content, components],
+  );
 
   return (
     <div ref={containerRef} className="h-full overflow-y-auto" data-testid="markdown-preview">
       {content.trim() === '' ? (
         <p className="p-6 text-text-tertiary text-[12px]">This file is empty.</p>
       ) : (
-        <article className="md-preview">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-            {content}
-          </ReactMarkdown>
-        </article>
+        <article className="md-preview">{rendered}</article>
       )}
     </div>
   );
