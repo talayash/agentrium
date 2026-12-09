@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSlugger, isMarkdownPath, resolveMarkdownLink } from './markdownPreview';
+import { createSlugger, extractInlineSvgs, INLINE_SVG_LANG, isMarkdownPath, resolveMarkdownLink } from './markdownPreview';
 
 describe('isMarkdownPath', () => {
   it('matches Markdown extensions case-insensitively', () => {
@@ -71,5 +71,33 @@ describe('resolveMarkdownLink', () => {
     expect(resolveMarkdownLink('/docs/root-relative.md', win)).toEqual({ kind: 'unsupported' });
     expect(resolveMarkdownLink('../../../../../x.md', posix)).toEqual({ kind: 'unsupported' });
     expect(resolveMarkdownLink('?only-query', win)).toEqual({ kind: 'unsupported' });
+  });
+});
+
+describe('extractInlineSvgs', () => {
+  const placeholder = (i: number) => ['', '```' + INLINE_SVG_LANG, String(i), '```', ''].join('\n');
+
+  it('lifts a figure with an svg (blank lines inside included) out of the markdown', () => {
+    const md = ['# T', '', '<figure class="diagram">', '<svg viewBox="0 0 10 10">', '  <rect width="5" height="5"/>', '', '  <text>x</text>', '</svg>', '<figcaption>Cap</figcaption>', '</figure>', '', 'after'].join('\r\n');
+    const { markdown, svgs } = extractInlineSvgs(md);
+    expect(svgs).toHaveLength(1);
+    expect(svgs[0].startsWith('<figure class="diagram">')).toBe(true);
+    expect(svgs[0]).toContain('<figcaption>Cap</figcaption>');
+    expect(markdown).toBe(['# T', '', placeholder(0), '', 'after'].join('\n'));
+  });
+
+  it('lifts a bare svg block and numbers several blocks in order', () => {
+    const md = '<svg><circle r="1"/></svg>\n\ntext\n\n<svg viewBox="0 0 1 1">\n\n</svg>';
+    const { markdown, svgs } = extractInlineSvgs(md);
+    expect(svgs).toEqual(['<svg><circle r="1"/></svg>', '<svg viewBox="0 0 1 1">\n\n</svg>']);
+    expect(markdown).toContain(INLINE_SVG_LANG + '\n0\n');
+    expect(markdown).toContain(INLINE_SVG_LANG + '\n1\n');
+  });
+
+  it('leaves svg inside code fences, figures without svg and unterminated blocks alone', () => {
+    const md = ['```html', '<svg></svg>', '```', '', '~~~~', '<figure><svg></svg></figure>', '~~~~', '', '<figure><img src="a.png"></figure>', '', '<svg>', 'never closed'].join('\n');
+    const { markdown, svgs } = extractInlineSvgs(md);
+    expect(svgs).toEqual([]);
+    expect(markdown).toBe(md);
   });
 });

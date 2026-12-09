@@ -7,8 +7,9 @@ import type { Element as HastElement, Root as HastRoot, RootContent as HastNode 
 import { useAppStore } from '../store/appStore';
 import { toast } from '../store/toastStore';
 import { reportInvokeFailure } from '../lib/errorReporter';
-import { createSlugger, isMarkdownPath, resolveMarkdownLink } from '../lib/markdownPreview';
+import { createSlugger, extractInlineSvgs, INLINE_SVG_LANG, isMarkdownPath, resolveMarkdownLink } from '../lib/markdownPreview';
 import { MermaidDiagram } from './MermaidDiagram';
+import { InlineSvg } from './InlineSvg';
 
 interface MarkdownPreviewProps {
   /** Absolute path of the document, used to resolve relative links. */
@@ -39,11 +40,11 @@ function rehypeHeadingIds() {
   };
 }
 
-/** Source of a ```mermaid fenced block (`pre > code.language-mermaid`), else null. */
-function mermaidSource(pre: HastElement | undefined): string | null {
+/** Source of a fenced block in `lang` (`pre > code.language-<lang>`), else null. */
+function fencedSource(pre: HastElement | undefined, lang: string): string | null {
   const code = pre?.children.find((c): c is HastElement => c.type === 'element' && c.tagName === 'code');
   const cls = code?.properties?.className;
-  if (!code || !Array.isArray(cls) || !cls.includes('language-mermaid')) return null;
+  if (!code || !Array.isArray(cls) || !cls.includes(`language-${lang}`)) return null;
   return hastText(code).replace(/\n$/, '');
 }
 
@@ -65,6 +66,7 @@ export function MarkdownPreview({ path, content }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef(path);
   pathRef.current = path;
+  const svgsRef = useRef<string[]>([]);
 
   const components = useMemo<Components>(() => {
     const scrollToAnchor = (id: string) => {
@@ -127,8 +129,13 @@ export function MarkdownPreview({ path, content }: MarkdownPreviewProps) {
         );
       },
       pre({ children, node, ...rest }) {
-        const mermaid = mermaidSource(node);
+        const mermaid = fencedSource(node, 'mermaid');
         if (mermaid !== null) return <MermaidDiagram code={mermaid} />;
+        const svgIndex = fencedSource(node, INLINE_SVG_LANG);
+        if (svgIndex !== null) {
+          const source = svgsRef.current[Number(svgIndex)];
+          if (source !== undefined) return <InlineSvg source={source} />;
+        }
         return <pre {...rest}>{children}</pre>;
       },
       table({ children, node: _node, ...rest }) {
@@ -142,14 +149,16 @@ export function MarkdownPreview({ path, content }: MarkdownPreviewProps) {
   }, []);
 
   // Re-parse only when the text changes, not on every parent render.
-  const rendered = useMemo(
-    () => (
+  const rendered = useMemo(() => {
+    // Hand-written <svg> blocks are lifted out first (see extractInlineSvgs).
+    const { markdown, svgs } = extractInlineSvgs(content);
+    svgsRef.current = svgs;
+    return (
       <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS} components={components}>
-        {content}
+        {markdown}
       </ReactMarkdown>
-    ),
-    [content, components],
-  );
+    );
+  }, [content, components]);
 
   return (
     <div ref={containerRef} className="h-full overflow-y-auto" data-testid="markdown-preview">

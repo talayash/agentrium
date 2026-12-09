@@ -76,3 +76,62 @@ export function resolveMarkdownLink(href: string | undefined, docPath: string): 
   }
   return { kind: 'file', path: parts.join(sep) };
 }
+
+/** Fence language of the placeholder that stands in for an extracted SVG block. */
+export const INLINE_SVG_LANG = 'agentrium-inline-svg';
+
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * Pulls hand-written `<svg>…</svg>` blocks (alone, or inside a
+ * `<figure>…</figure>` with an optional `<figcaption>`) out of the Markdown
+ * before it is parsed. CommonMark ends an HTML block at the first blank line,
+ * so such SVGs would otherwise be torn apart; the preview renders raw HTML
+ * nowhere else. Each block is replaced by a fenced placeholder holding its
+ * index into `svgs`. Blocks inside code fences and unterminated blocks are
+ * left untouched.
+ */
+export function extractInlineSvgs(markdown: string): { markdown: string; svgs: string[] } {
+  const lines = markdown.split(/\r?\n/);
+  const out: string[] = [];
+  const svgs: string[] = [];
+  let fence: string | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const f = FENCE_RE.exec(line);
+    if (fence) {
+      if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
+      out.push(line);
+      continue;
+    }
+    if (f) {
+      fence = f[1];
+      out.push(line);
+      continue;
+    }
+
+    const head = line.trimStart();
+    const isFigure = /^<figure\b/i.test(head);
+    if (isFigure || /^<svg\b/i.test(head)) {
+      const close = isFigure ? /<\/figure>/i : /<\/svg>/i;
+      let end = -1;
+      for (let j = i; j < lines.length; j++) {
+        if (FENCE_RE.test(lines[j]) && j > i) break;
+        if (close.test(lines[j])) {
+          end = j;
+          break;
+        }
+      }
+      const block = end >= 0 ? lines.slice(i, end + 1).join('\n') : '';
+      if (end >= 0 && /<svg\b/i.test(block) && /<\/svg>/i.test(block)) {
+        out.push('', '```' + INLINE_SVG_LANG, String(svgs.length), '```', '');
+        svgs.push(block.trim());
+        i = end;
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return { markdown: out.join('\n'), svgs };
+}
