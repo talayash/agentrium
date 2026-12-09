@@ -53,10 +53,11 @@ export interface FileTabState {
   saving: boolean;
   error: string | null;
   // 'edit' → plain Monaco editor. 'diff' → Monaco DiffEditor showing HEAD vs working copy.
+  // 'preview' → rendered Markdown (read-only view of `content`, Markdown files only).
   // 'race' → not a file: the Race compare view for race `path` = race:<id>
   // (`content` holds the tab title). Never read from or written to disk.
   /** 'race' and 'orchestrations' are view tabs, not files. */
-  mode: 'edit' | 'diff' | 'race' | 'orchestrations';
+  mode: 'edit' | 'diff' | 'preview' | 'race' | 'orchestrations';
   // HEAD version, used as the "original" side in diff mode. Empty string for
   // new/untracked files. Always present so the user can toggle into diff mode.
   headContent: string;
@@ -498,7 +499,7 @@ interface AppState {
   setActiveFilePath: (path: string | null) => void;
   setFileTabContent: (path: string, content: string) => void;
   setFileTabError: (path: string, error: string | null) => void;
-  setFileTabMode: (path: string, mode: 'edit' | 'diff') => void;
+  setFileTabMode: (path: string, mode: 'edit' | 'diff' | 'preview') => void;
   saveFileTab: (path: string) => Promise<void>;
   reloadFileTab: (path: string) => Promise<void>;
   setExplorerHeightRatio: (ratio: number) => void;
