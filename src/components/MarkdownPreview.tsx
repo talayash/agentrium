@@ -1,10 +1,11 @@
 import { useMemo, useRef } from 'react';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkFrontmatter from 'remark-frontmatter';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { invoke } from '@tauri-apps/api/core';
-import { ImageOff } from 'lucide-react';
+import { AlertCircle, AlertOctagon, AlertTriangle, ImageOff, Info, Lightbulb } from 'lucide-react';
 import type { Element as HastElement, Root as HastRoot, RootContent as HastNode } from 'hast';
 import { useAppStore } from '../store/appStore';
 import { toast } from '../store/toastStore';
@@ -63,6 +64,105 @@ function rehypeHeadingIds() {
   };
 }
 
+const isBlank = (n: HastNode) => n.type === 'comment' || (n.type === 'text' && !n.value.trim());
+
+function addClass(el: HastElement, name: string) {
+  const cls = el.properties?.className;
+  el.properties = { ...el.properties, className: [...(Array.isArray(cls) ? cls : []), name] };
+}
+
+/**
+ * Rehype plugin for raw-HTML layouts written against a document's own
+ * stylesheet, which the preview does not load (and whose classes the
+ * sanitizer drops): `<div><b>Label</b><span>text</span></div>`, or the same
+ * in an `<li>`. Without that stylesheet the label runs into the text
+ * ("IEC 62264-5transactions"). Markdown itself never emits `<b>` (it uses
+ * `<strong>`), so a `<b>` opening a div or list item is taken as a label:
+ * it gets its own line (`md-label`), adjacent elements in the block get a
+ * space between them, and a div grouping two or more such blocks is laid
+ * out as cards (`md-cards`). Runs after sanitizing, so its classes are kept.
+ */
+function rehypeLabelledBlocks() {
+  return (tree: HastRoot) => {
+    const labelled = new WeakSet<HastElement>();
+    const walk = (node: HastRoot | HastNode) => {
+      if (!('children' in node)) return;
+      node.children.forEach(walk);
+      if (node.type !== 'element' || (node.tagName !== 'div' && node.tagName !== 'li')) return;
+      const content = node.children.filter((c) => !isBlank(c));
+      const first = content[0];
+      if (first?.type === 'element' && first.tagName === 'b') {
+        addClass(first, 'md-label');
+        labelled.add(node);
+        for (let i = node.children.length - 1; i > 0; i--) {
+          if (node.children[i].type === 'element' && node.children[i - 1].type === 'element') {
+            node.children.splice(i, 0, { type: 'text', value: ' ' });
+          }
+        }
+        return;
+      }
+      if (node.tagName === 'div' && content.length >= 2 && content.every((c) => c.type === 'element' && labelled.has(c))) {
+        addClass(node, 'md-cards');
+      }
+    };
+    walk(tree);
+  };
+}
+
+/** Remark plugin: drops YAML / TOML front matter (parsed by remark-frontmatter) from the output. */
+function remarkHideFrontmatter() {
+  return (tree: { children: { type: string }[] }) => {
+    tree.children = tree.children.filter((c) => c.type !== 'yaml' && c.type !== 'toml');
+  };
+}
+
+const ALERT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const;
+type AlertKind = (typeof ALERT_KINDS)[number];
+const ALERT_RE = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\r?\n)?/i;
+const ALERT_TITLES: Record<AlertKind, string> = {
+  note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution',
+};
+
+/**
+ * Rehype plugin: GitHub alerts. A blockquote whose first paragraph starts with
+ * `[!NOTE]` (TIP, IMPORTANT, WARNING, CAUTION) becomes
+ * `div.md-alert.md-alert-<kind>` with a title line, and the marker is removed.
+ * Runs after sanitizing, so its classes are kept.
+ */
+function rehypeAlerts() {
+  return (tree: HastRoot) => {
+    const walk = (node: HastRoot | HastNode) => {
+      if (!('children' in node)) return;
+      node.children.forEach(walk);
+      if (node.type !== 'element' || node.tagName !== 'blockquote') return;
+      const first = node.children.find((c): c is HastElement => c.type === 'element');
+      const lead = first?.tagName === 'p' ? first.children[0] : undefined;
+      if (!first || lead?.type !== 'text') return;
+      const m = ALERT_RE.exec(lead.value);
+      if (!m) return;
+      const kind = m[1].toLowerCase() as AlertKind;
+      lead.value = lead.value.slice(m[0].length);
+      // Drop the soft break after the marker, and the paragraph if now empty.
+      if (!lead.value) first.children.shift();
+      if (first.children[0]?.type === 'element' && first.children[0].tagName === 'br') first.children.shift();
+      if (first.children.every((c) => c.type === 'text' && !c.value.trim())) node.children.splice(node.children.indexOf(first), 1);
+      node.tagName = 'div';
+      node.properties = { ...node.properties, className: ['md-alert', `md-alert-${kind}`] };
+      node.children.unshift({
+        type: 'element',
+        tagName: 'p',
+        properties: { className: ['md-alert-title'], dataAlert: kind },
+        children: [{ type: 'text', value: ALERT_TITLES[kind] }],
+      });
+    };
+    walk(tree);
+  };
+}
+
+const ALERT_ICONS: Record<AlertKind, typeof Info> = {
+  note: Info, tip: Lightbulb, important: AlertCircle, warning: AlertTriangle, caution: AlertOctagon,
+};
+
 /**
  * Raw HTML is parsed (rehype-raw) and then cut down to GitHub's allow-list
  * (rehype-sanitize): structure and inline formatting survive; scripts, styles,
@@ -70,7 +170,13 @@ function rehypeHeadingIds() {
  * GitHub's `user-content-` prefix so they cannot clobber globals of the page.
  * Order matters: sanitize must run after raw, heading ids after sanitize.
  */
-const REHYPE_PLUGINS: Options['rehypePlugins'] = [rehypeRaw, [rehypeSanitize, defaultSchema], rehypeHeadingIds];
+const REHYPE_PLUGINS: Options['rehypePlugins'] = [
+  rehypeRaw,
+  [rehypeSanitize, defaultSchema],
+  rehypeLabelledBlocks,
+  rehypeAlerts,
+  rehypeHeadingIds,
+];
 const CLOBBER_PREFIX = 'user-content-';
 
 /** Source of a fenced block in `lang` (`pre > code.language-<lang>`), else null. */
@@ -81,7 +187,7 @@ function fencedSource(pre: HastElement | undefined, lang: string): string | null
   return hastText(code).replace(/\n$/, '');
 }
 
-const REMARK_PLUGINS = [remarkGfm];
+const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, [remarkFrontmatter, ['yaml', 'toml']], remarkHideFrontmatter];
 
 /**
  * Read-only rendering of a Markdown tab (GFM: tables, task lists, strikethrough,
@@ -170,6 +276,19 @@ export function MarkdownPreview({ path, content }: MarkdownPreviewProps) {
           if (source !== undefined) return <InlineSvg source={source} />;
         }
         return <pre {...rest}>{children}</pre>;
+      },
+      p({ children, node, ...rest }) {
+        const kind = node?.properties?.dataAlert;
+        if (typeof kind === 'string' && kind in ALERT_ICONS) {
+          const Icon = ALERT_ICONS[kind as AlertKind];
+          return (
+            <p {...rest}>
+              <Icon size={14} strokeWidth={2} aria-hidden />
+              {children}
+            </p>
+          );
+        }
+        return <p {...rest}>{children}</p>;
       },
       table({ children, node: _node, ...rest }) {
         return (

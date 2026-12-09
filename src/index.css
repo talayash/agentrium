@@ -1665,3 +1665,51 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
   font-size: 0.9em;
   color: rgb(var(--text-secondary));
 }
+
+/* GitHub alerts (> [!NOTE] ...), GitHub's colours per theme. */
+.md-preview .md-alert {
+  --md-alert: #4493f8;
+  margin: 0 0 1em;
+  padding: 8px 14px;
+  border-left: 3px solid var(--md-alert);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--md-alert) 7%, transparent);
+}
+.md-preview .md-alert > :last-child { margin-bottom: 0; }
+.md-preview .md-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0.4em;
+  font-weight: 600;
+  color: var(--md-alert);
+}
+.md-preview .md-alert-note { --md-alert: #4493f8; }
+.md-preview .md-alert-tip { --md-alert: #3fb950; }
+.md-preview .md-alert-important { --md-alert: #ab7df8; }
+.md-preview .md-alert-warning { --md-alert: #d29922; }
+.md-preview .md-alert-caution { --md-alert: #f85149; }
+:root[data-theme="light"] .md-preview .md-alert-note { --md-alert: #0969da; }
+:root[data-theme="light"] .md-preview .md-alert-tip { --md-alert: #1a7f37; }
+:root[data-theme="light"] .md-preview .md-alert-important { --md-alert: #8250df; }
+:root[data-theme="light"] .md-preview .md-alert-warning { --md-alert: #9a6700; }
+:root[data-theme="light"] .md-preview .md-alert-caution { --md-alert: #d1242f; }
+
+/* Raw-HTML label blocks (rehypeLabelledBlocks): <div|li><b>Label</b> text. */
+.md-preview .md-label { display: block; font-weight: 600; color: rgb(var(--text-primary)); }
+.md-preview .md-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0 0 1em;
+}
+.md-preview .md-cards > div {
+  padding: 10px 12px;
+  border: 1px solid var(--seam);
+  border-top: 2px solid var(--accent-primary);
+  border-radius: 8px;
+  background: var(--elevation-2);
+  color: rgb(var(--text-secondary));
+  font-size: 0.93em;
+}
+.md-preview .md-cards > div .md-label { margin-bottom: 0.2em; }

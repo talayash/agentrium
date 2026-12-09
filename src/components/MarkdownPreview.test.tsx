@@ -107,3 +107,51 @@ describe('MarkdownPreview heading ids and raw-HTML anchors', () => {
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MarkdownPreview GitHub alerts', () => {
+  it('turns > [!KIND] blockquotes into titled alerts and removes the marker', () => {
+    const md = ['> [!NOTE]', '> Useful information.', '', '> [!tip] Inline text after the marker', '', '> [!WARNING]', '>', '> Second paragraph only.', '', '> Plain quote [!NOTE] not at start'].join('\n');
+    const { container } = render(<MarkdownPreview path={DOC} content={md} />);
+    const alerts = [...container.querySelectorAll('.md-alert')];
+    expect(alerts.map((a) => a.className)).toEqual(['md-alert md-alert-note', 'md-alert md-alert-tip', 'md-alert md-alert-warning']);
+    expect(alerts.map((a) => a.querySelector('.md-alert-title')?.textContent)).toEqual(['Note', 'Tip', 'Warning']);
+    expect(alerts[0].textContent).toContain('Useful information.');
+    expect(alerts[1].textContent).toContain('Inline text after the marker');
+    expect(alerts[2].querySelectorAll('p')).toHaveLength(2); // title + the one paragraph
+    for (const a of alerts) expect(a.textContent).not.toMatch(/\[!/);
+    expect(container.querySelector('blockquote')?.textContent).toContain('Plain quote [!NOTE] not at start');
+    expect(alerts[0].querySelector('.md-alert-title svg')).not.toBeNull();
+  });
+});
+
+describe('MarkdownPreview raw-HTML label blocks and front matter', () => {
+  it('puts a <b> label on its own line and lays a group of labelled divs out as cards', () => {
+    const md = [
+      '<div class="keyfacts">',
+      '<div class="kf"><b>IEC 62264-5</b><span>transactions B2M</span></div>',
+      '<div class="kf"><b>OData v4</b><span>lecture seule</span></div>',
+      '</div>',
+      '',
+      '<div class="notice">Texte <b>gras</b> au milieu.</div>',
+      '',
+      '<ol class="pipeline">',
+      '<li><b>Débit</b><span>fenêtre glissante</span><em>429</em></li>',
+      '</ol>',
+    ].join('\n');
+    const { container } = render(<MarkdownPreview path={DOC} content={md} />);
+    const cards = container.querySelector('.md-cards');
+    expect(cards?.children).toHaveLength(2);
+    expect([...container.querySelectorAll('.md-label')].map((b) => b.textContent)).toEqual(['IEC 62264-5', 'OData v4', 'Débit']);
+    expect(cards?.children[0].textContent).toBe('IEC 62264-5 transactions B2M');
+    expect(container.querySelector('li')?.textContent).toBe('Débit fenêtre glissante 429');
+    // a <b> inside running text is not a label
+    expect(screen.getByText('gras').className).toBe('');
+  });
+
+  it('does not render YAML front matter', () => {
+    const { container } = render(<MarkdownPreview path={DOC} content={'---\ntitle: Raccorder\nsubtitle: Guide\n---\n\n# Corps'} />);
+    expect(container.textContent).not.toContain('title:');
+    expect(container.querySelector('hr')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Corps' })).toBeTruthy();
+  });
+});
