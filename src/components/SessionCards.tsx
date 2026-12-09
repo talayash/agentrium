@@ -261,7 +261,7 @@ export function SessionCards() {
       as="div"
       values={orderedIds}
       onReorder={handleReorder}
-      className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 py-2 flex flex-col gap-1.5"
+      className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 py-2 flex flex-col gap-2"
     >
       {orderedIds.map((id) => {
         const t = byId.get(id);
@@ -300,8 +300,8 @@ export function SessionCards() {
             data-attention={needsAttention ? (terminalStates.get(id) === 'waiting' ? 'input' : 'ready') : undefined}
             data-selected={active || undefined}
             data-session-card={id}
-            className={`group relative rounded-[10px] pl-4 pr-3 py-2.5 cursor-pointer transition-[background-color,box-shadow] duration-100 ${needsAttention ? 'session-needs-attention' : ''} ${
-              active ? 'session-card-selected' : 'hover:bg-fill-hover'
+            className={`session-card group relative rounded-[10px] pl-4 pr-3 py-2.5 cursor-pointer transition-[background-color,box-shadow] duration-100 ${needsAttention ? 'session-needs-attention' : ''} ${
+              active ? 'session-card-selected' : ''
             }`}
           >
             {needsAttention && <span className="session-attention-outline" aria-hidden="true" />}

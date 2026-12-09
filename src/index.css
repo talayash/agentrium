@@ -1098,7 +1098,15 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 /* Selected session (option A "quiet slab"): one elevation step lighter than
    the slab plus a short accent stripe, no border or glow, so the status dots
    stay the only colour in the list. */
-.session-card-selected { background-color: var(--elevation-2); }
+/* Every session is its own tile so neighbours read as separate sessions: a
+   resting fill half a step above the slab and a hairline rim. Hover is one
+   step up; the selected card one more (--elevation-3) plus the stripe. */
+.session-card {
+  background-color: color-mix(in srgb, var(--elevation-2) 60%, transparent);
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+.session-card:hover { background-color: var(--elevation-2); box-shadow: inset 0 0 0 1px var(--seam-strong); }
+.session-card.session-card-selected { background-color: var(--elevation-3); box-shadow: inset 0 0 0 1px var(--seam-strong); }
 .session-selected-stripe {
   position: absolute;
   left: 5px;
