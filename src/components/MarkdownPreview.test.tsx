@@ -88,3 +88,22 @@ describe('MarkdownPreview', () => {
     expect(screen.getByText('This file is empty.')).toBeTruthy();
   });
 });
+
+describe('MarkdownPreview heading ids and raw-HTML anchors', () => {
+  it('uses a Pandoc {#id} as the heading id and removes it from the title', () => {
+    render(<MarkdownPreview path={DOC} content={'## 1.2 Les trois canaux {#channels}\n\n### Autre {#cycle .unnumbered}\n\n## Sans id'} />);
+    const h = screen.getByRole('heading', { level: 2, name: '1.2 Les trois canaux' });
+    expect(h.id).toBe('channels');
+    expect(screen.getByRole('heading', { level: 3, name: 'Autre' }).id).toBe('cycle');
+    expect(screen.getByRole('heading', { level: 2, name: 'Sans id' }).id).toBe('sans-id');
+  });
+
+  it('scrolls to ids written in raw HTML (prefixed user-content-)', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const { container } = render(<MarkdownPreview path={DOC} content={'[go](#target)\n\n<div id="target">here</div>'} />);
+    expect(container.querySelector('#user-content-target')?.textContent).toBe('here');
+    fireEvent.click(screen.getByText('go'));
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+});

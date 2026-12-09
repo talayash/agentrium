@@ -64,9 +64,16 @@ describe('MarkdownPreview with inline SVG', () => {
     expect(container.querySelector('pre')).toBeNull();
   });
 
-  it('still drops other raw HTML', () => {
-    const { container } = render(<MarkdownPreview path={'C:\\repo\\a.md'} content={'<div class="x"><b>raw</b></div>\n\nok'} />);
-    expect(container.querySelector('div.x')).toBeNull();
+  it('renders other raw HTML through the GitHub allow-list', () => {
+    const md = '<div class="principles" style="color:red" onclick="x()"><b>Bold</b> and <em>em</em><iframe src="https://e.x"></iframe><script>alert(1)</script></div>\n\nok';
+    const { container } = render(<MarkdownPreview path={'C:\\repo\\a.md'} content={md} />);
+    const b = container.querySelector('article b');
+    expect(b?.textContent).toBe('Bold');
+    expect(container.querySelector('article em')?.textContent).toBe('em');
+    const div = b?.closest('div');
+    expect(div?.getAttribute('style')).toBeNull();
+    expect(div?.getAttribute('onclick')).toBeNull();
+    expect(container.querySelector('iframe, script')).toBeNull();
     expect(screen.queryByTestId('inline-svg')).toBeNull();
   });
 });

@@ -1,6 +1,8 @@
 import { useMemo, useRef } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { invoke } from '@tauri-apps/api/core';
 import { ImageOff } from 'lucide-react';
 import type { Element as HastElement, Root as HastRoot, RootContent as HastNode } from 'hast';
@@ -22,16 +24,37 @@ function hastText(node: HastNode | HastRoot): string {
   return 'children' in node ? node.children.map(hastText).join('') : '';
 }
 
+// Pandoc / kramdown explicit heading id: "## Title {#my-id}" (optionally with
+// classes or attributes after the id, e.g. "{#my-id .unnumbered}").
+const EXPLICIT_ID_RE = /\s*\{#([^\s}]+)[^}]*\}\s*$/;
+
+/** Strips a trailing `{#id}` from the heading's last text node; returns the id. */
+function takeExplicitId(heading: HastElement): string | null {
+  for (let i = heading.children.length - 1; i >= 0; i--) {
+    const child = heading.children[i];
+    if (child.type !== 'text') return null;
+    if (!child.value.trim()) continue;
+    const m = EXPLICIT_ID_RE.exec(child.value);
+    if (!m) return null;
+    child.value = child.value.slice(0, m.index);
+    return m[1];
+  }
+  return null;
+}
+
 /**
- * Rehype plugin: GitHub-style ids on h1-h6, assigned once per parse so they
- * never depend on how often (or how many times, in StrictMode) React renders.
+ * Rehype plugin: ids on h1-h6, assigned once per parse so they never depend on
+ * how often (or how many times, in StrictMode) React renders. An explicit
+ * `{#id}` wins and is removed from the title; otherwise GitHub-style slugs.
+ * Runs after sanitizing, so these ids are not given the `user-content-` prefix.
  */
 function rehypeHeadingIds() {
   return (tree: HastRoot) => {
     const slug = createSlugger();
     const walk = (node: HastRoot | HastNode) => {
       if (node.type === 'element' && /^h[1-6]$/.test(node.tagName)) {
-        node.properties = { ...node.properties, id: slug(hastText(node)) };
+        const explicit = takeExplicitId(node);
+        node.properties = { ...node.properties, id: explicit ?? slug(hastText(node)) };
         return;
       }
       if ('children' in node) node.children.forEach(walk);
@@ -39,6 +62,16 @@ function rehypeHeadingIds() {
     walk(tree);
   };
 }
+
+/**
+ * Raw HTML is parsed (rehype-raw) and then cut down to GitHub's allow-list
+ * (rehype-sanitize): structure and inline formatting survive; scripts, styles,
+ * event handlers, iframes and forms do not. Ids written in the HTML get
+ * GitHub's `user-content-` prefix so they cannot clobber globals of the page.
+ * Order matters: sanitize must run after raw, heading ids after sanitize.
+ */
+const REHYPE_PLUGINS: Options['rehypePlugins'] = [rehypeRaw, [rehypeSanitize, defaultSchema], rehypeHeadingIds];
+const CLOBBER_PREFIX = 'user-content-';
 
 /** Source of a fenced block in `lang` (`pre > code.language-<lang>`), else null. */
 function fencedSource(pre: HastElement | undefined, lang: string): string | null {
@@ -49,12 +82,11 @@ function fencedSource(pre: HastElement | undefined, lang: string): string | null
 }
 
 const REMARK_PLUGINS = [remarkGfm];
-const REHYPE_PLUGINS = [rehypeHeadingIds];
 
 /**
  * Read-only rendering of a Markdown tab (GFM: tables, task lists, strikethrough,
- * autolinks, ```mermaid diagrams). Raw HTML in the document is never rendered
- * (react-markdown drops it without rehype-raw), and the app CSP only allows
+ * autolinks, ```mermaid diagrams, hand-written SVG). Raw HTML is rendered only
+ * after sanitizing (see REHYPE_PLUGINS), and the app CSP only allows
  * local/data images, so remote images show as a labelled placeholder.
  *
  * The override components are created once: a new function identity on every
@@ -73,7 +105,8 @@ export function MarkdownPreview({ path, content }: MarkdownPreviewProps) {
       const root = containerRef.current;
       if (!root) return;
       const withId = Array.from(root.querySelectorAll<HTMLElement>('[id]'));
-      const el = withId.find((e) => e.id === id) ?? withId.find((e) => e.id === id.toLowerCase());
+      const candidates = [id, id.toLowerCase(), CLOBBER_PREFIX + id];
+      const el = candidates.map((c) => withId.find((e) => e.id === c)).find(Boolean);
       el?.scrollIntoView({ block: 'start' });
     };
 
