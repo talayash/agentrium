@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { Mail } from 'lucide-react';
+import { Github, Mail } from 'lucide-react';
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { useAppStore } from '../store/appStore';
@@ -12,6 +12,7 @@ import { toast } from '../store/toastStore';
 // Permanent invite (set to never expire in Discord). Installed builds cannot be
 // hot-fixed, so a revoked or expiring invite here breaks the button for good.
 const DISCORD_INVITE_URL = 'https://discord.gg/NNDGeFE24s';
+const GITHUB_URL = 'https://github.com/talayash/agentrium';
 
 // Discord mark, path from simple-icons (CC0). viewBox 0 0 24 24, currentColor.
 function DiscordMark({ size }: { size: number }) {
@@ -23,7 +24,7 @@ function DiscordMark({ size }: { size: number }) {
 }
 
 /**
- * Minimal status strip: app version + Discord and "contact us" buttons. Everything else
+ * Minimal status strip: app version + GitHub, Discord and "contact us" buttons. Everything else
  * moved to where it belongs - notifications to the titlebar, session/branch
  * state to the session header and sidebar cards. The indeterminate
  * ProgressStripe still rides on top while a global background task runs.
@@ -45,6 +46,21 @@ export function StatusBar() {
         </div>
       )}
       <div className="h-[var(--h-status)] flex items-center justify-end gap-1 px-2 material-chrome border-t border-seam-strong text-[11px] select-none">
+        <button
+          type="button"
+          onClick={() => {
+            invoke('open_external_url', { url: GITHUB_URL }).catch((err) => {
+              toast.error('Could not open GitHub', String(err));
+              reportInvokeFailure('open_external_url', err);
+            });
+          }}
+          aria-label="Open the Agentrium GitHub repository"
+          title="Agentrium on GitHub"
+          className="inline-flex items-center gap-1 h-5 px-1.5 rounded text-text-tertiary hover:text-text-primary hover:bg-fill-hover transition-colors duration-100"
+        >
+          <Github size={12} />
+          <span>GitHub</span>
+        </button>
         <button
           type="button"
           onClick={() => {
