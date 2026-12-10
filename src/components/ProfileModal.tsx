@@ -6,8 +6,9 @@ import { useAppStore, NEW_PROFILE_ID } from '../store/appStore';
 import { toast } from '../store/toastStore';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { v4 as uuidv4 } from 'uuid';
-import { specFor, type AgentKind } from '../lib/agents';
+import type { AgentKind } from '../lib/agents';
 import { AgentPicker } from './AgentPicker';
+import { ArgsEditor } from './ArgsEditor';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { ListRow } from './ui/ListRow';
@@ -301,13 +302,11 @@ export function ProfileModal() {
                 </div>
 
                 <div className="border-t border-seam pt-4">
-                  <label className="block text-text-secondary text-[12px] mb-1.5">
-                    {specFor(selectedProfile.agent).displayName} Arguments (one per line)
-                  </label>
-                  <textarea
-                    value={(selectedProfile.agent_args?.[selectedProfile.agent] ?? []).join('\n')}
-                    onChange={(e) => {
-                      const nextArgs = e.target.value.split('\n').filter(Boolean);
+                  <ArgsEditor
+                    key={`${selectedProfile.id}:${selectedProfile.agent}`}
+                    agent={selectedProfile.agent}
+                    args={selectedProfile.agent_args?.[selectedProfile.agent] ?? []}
+                    onChange={(nextArgs) => {
                       const nextAgentArgs = {
                         ...(selectedProfile.agent_args ?? {}),
                         [selectedProfile.agent]: nextArgs,
@@ -321,8 +320,7 @@ export function ProfileModal() {
                         claude_args: nextArgs,
                       });
                     }}
-                    className="w-full bg-bg-primary ring-1 ring-border-light rounded-md py-2 px-3 text-text-primary text-[13px] focus:outline-none focus:ring-[3px] focus:ring-accent-primary/45 font-mono h-24 resize-none transition-colors"
-                    placeholder="--model opus&#10;--verbose"
+                    textareaClassName="w-full bg-bg-primary ring-1 ring-border-light rounded-md py-2 px-3 text-text-primary text-[13px] focus:outline-none focus:ring-[3px] focus:ring-accent-primary/45 font-mono h-24 resize-none transition-colors"
                   />
                   <p className="text-text-tertiary text-[11px] mt-1">
                     Switch the Agent above to edit args for another agent - each agent keeps its own list.

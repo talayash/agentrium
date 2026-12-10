@@ -23,6 +23,7 @@ import {
 } from '../lib/claudeModels';
 import { modelsForAgent } from '../lib/agentModels';
 import { AgentPicker } from './AgentPicker';
+import { ArgsEditor } from './ArgsEditor';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { ListRow } from './ui/ListRow';
@@ -1029,14 +1030,12 @@ export function NewTerminalModal() {
                     {/* Arguments */}
                     {!plainShell && (
                     <div>
-                      <label className="block text-text-secondary text-[12px] mb-1.5 mt-2">
-                        {specFor(selectedAgent).displayName} Arguments (one per line)
-                      </label>
-                      <textarea
-                        value={claudeArgs.join('\n')}
-                        onChange={(e) => setClaudeArgs(e.target.value.split('\n').filter(Boolean))}
-                        className="w-full bg-elevation-2 ring-1 ring-seam rounded-lg py-2 px-3 text-text-primary text-[13px] focus:outline-none focus:ring-[3px] focus:ring-accent-primary/45 font-mono h-20 resize-none transition-colors"
-                        placeholder={specFor(selectedAgent).defaultArgsHint}
+                      <ArgsEditor
+                        agent={selectedAgent}
+                        args={claudeArgs}
+                        onChange={setClaudeArgs}
+                        labelClassName="block text-text-secondary text-[12px]"
+                        textareaClassName="w-full bg-elevation-2 ring-1 ring-seam rounded-lg py-2 px-3 text-text-primary text-[13px] focus:outline-none focus:ring-[3px] focus:ring-accent-primary/45 font-mono h-20 resize-none transition-colors"
                       />
                       <p className="text-text-tertiary text-[11px] mt-1 truncate">
                         Command: <code className="text-text-secondary">{specFor(selectedAgent).binary} {claudeArgs.join(' ')}</code>
