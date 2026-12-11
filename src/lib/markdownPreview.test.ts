@@ -100,4 +100,24 @@ describe('extractInlineSvgs', () => {
     expect(svgs).toEqual([]);
     expect(markdown).toBe(md);
   });
+
+  it('does not take a closing tag past a code fence, but finds a later block', () => {
+    const md = ['<svg>', '```', '</svg>', '```', '', '<svg>', '<rect/>', '</svg>'].join('\n');
+    const { markdown, svgs } = extractInlineSvgs(md);
+    expect(svgs).toEqual(['<svg>\n<rect/>\n</svg>']);
+    expect(markdown.startsWith('<svg>\n```\n</svg>\n```\n')).toBe(true);
+  });
+
+  it('closes a block whose closing tag is on its opening line', () => {
+    expect(extractInlineSvgs('<figure><svg></svg></figure>').svgs).toEqual(['<figure><svg></svg></figure>']);
+  });
+
+  it('stays linear on many unterminated blocks (a crafted file must not freeze the preview)', () => {
+    const md = Array.from({ length: 40_000 }, () => '<svg>').join('\n');
+    const t = performance.now();
+    const { markdown, svgs } = extractInlineSvgs(md);
+    expect(performance.now() - t).toBeLessThan(1000); // quadratic scan took ~13 s here
+    expect(svgs).toEqual([]);
+    expect(markdown).toBe(md);
+  });
 });

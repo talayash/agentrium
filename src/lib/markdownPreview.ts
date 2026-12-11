@@ -81,6 +81,8 @@ export function resolveMarkdownLink(href: string | undefined, docPath: string): 
 export const INLINE_SVG_LANG = 'agentrium-inline-svg';
 
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
+const SVG_CLOSE_RE = /<\/svg>/i;
+const FIGURE_CLOSE_RE = /<\/figure>/i;
 
 /**
  * Pulls hand-written `<svg>…</svg>` blocks (alone, or inside a
@@ -96,6 +98,23 @@ export function extractInlineSvgs(markdown: string): { markdown: string; svgs: s
   const out: string[] = [];
   const svgs: string[] = [];
   let fence: string | null = null;
+
+  // closeAfter(re)[j]: index of the first line at or after j that holds the
+  // closing tag, -1 when a code fence (or the end) comes first. Built once,
+  // backwards, so a file full of unterminated `<svg>` lines costs O(n), not
+  // a scan to the end per opening line.
+  const closeAfterCache = new Map<RegExp, Int32Array>();
+  const closeAfter = (re: RegExp): Int32Array => {
+    let next = closeAfterCache.get(re);
+    if (!next) {
+      next = new Int32Array(lines.length + 1).fill(-1);
+      for (let j = lines.length - 1; j >= 0; j--) {
+        next[j] = FENCE_RE.test(lines[j]) ? -1 : re.test(lines[j]) ? j : next[j + 1];
+      }
+      closeAfterCache.set(re, next);
+    }
+    return next;
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -114,15 +133,9 @@ export function extractInlineSvgs(markdown: string): { markdown: string; svgs: s
     const head = line.trimStart();
     const isFigure = /^<figure\b/i.test(head);
     if (isFigure || /^<svg\b/i.test(head)) {
-      const close = isFigure ? /<\/figure>/i : /<\/svg>/i;
-      let end = -1;
-      for (let j = i; j < lines.length; j++) {
-        if (FENCE_RE.test(lines[j]) && j > i) break;
-        if (close.test(lines[j])) {
-          end = j;
-          break;
-        }
-      }
+      const close = isFigure ? FIGURE_CLOSE_RE : SVG_CLOSE_RE;
+      // The opening line itself may close the block; after it, a fence ends the search.
+      const end = close.test(line) ? i : closeAfter(close)[i + 1];
       const block = end >= 0 ? lines.slice(i, end + 1).join('\n') : '';
       if (end >= 0 && /<svg\b/i.test(block) && /<\/svg>/i.test(block)) {
         out.push('', '```' + INLINE_SVG_LANG, String(svgs.length), '```', '');

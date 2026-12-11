@@ -1645,7 +1645,11 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 /* Hand-written SVG diagrams from the document (InlineSvg). They are drawn for
    white paper (dark text, pale fills), so they sit on a white card in both
    themes; the caption follows the document text. */
-.md-preview .md-inline-svg { margin: 0 0 1em; overflow-x: auto; }
+/* The document's SVG keeps its style attributes (diagrams colour shapes with
+   them), so it could ask for position:fixed and a huge z-index and cover the
+   whole app. Paint containment makes this box the containing block for fixed
+   descendants, clips them to it and gives it its own stacking context. */
+.md-preview .md-inline-svg { margin: 0 0 1em; overflow-x: auto; contain: paint; }
 .md-preview .md-inline-svg figure { margin: 0; }
 .md-preview .md-inline-svg > svg,
 .md-preview .md-inline-svg figure > svg {
