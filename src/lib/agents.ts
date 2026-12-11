@@ -13,18 +13,35 @@ export function customIdOf(kind: AgentKind): string | null {
   return isCustomAgent(kind) ? kind.slice('custom:'.length) : null;
 }
 
+/** One Quick-add flag. A flag without `value` is a plain switch; with it the
+ *  line is `<flag> <value>` and the value is edited next to the tick-box. */
+export interface QuickArg {
+  flag: string;
+  description: string;
+  value?: {
+    kind: 'text' | 'select';
+    label: string;
+    default: string;
+    options?: string[];
+  };
+}
+
 export interface AgentSpec {
   kind: AgentKind;
   displayName: string;
   binary: string;
   installUrl: string;
   installHint: string;
+  /** Docs page listing the CLI's arguments, shown as a link by the args textarea. */
+  argsDocsUrl?: string;
   /**
    * Placeholder text shown in the args textarea. Not persisted, purely
    * a hint - real defaults live in `appStore.defaultAgentArgs[kind]`.
    * Newline-separated so it can preview a multi-flag setup.
    */
   defaultArgsHint: string;
+  /** Flags offered as tick-boxes above the args textarea (Quick add). */
+  quickArgs?: QuickArg[];
   /** Custom agents only. */
   color?: string;
   monogram?: string;
@@ -44,7 +61,24 @@ export const AGENT_SPECS: readonly AgentSpec[] = [
     binary: 'claude',
     installUrl: 'https://docs.claude.com/claude-code',
     installHint: 'npm install -g @anthropic-ai/claude-code',
-    defaultArgsHint: '--dangerously-skip-permissions\n--model opus',
+    argsDocsUrl: 'https://code.claude.com/docs/en/cli-reference#cli-flags',
+    defaultArgsHint: '--add-dir ../shared\n--name my-session\n--verbose',
+    // Checked against `claude --help` (v2.1.341). Values are single tokens or
+    // comma lists, so none contain a character ARG_FORBIDDEN rejects.
+    quickArgs: [
+      { flag: '--allow-dangerously-skip-permissions', description: 'Makes bypass-permissions mode available without starting in it.' },
+      { flag: '--autocompact', description: 'Window size: auto, or at least 100k tokens (e.g. 200k).',
+        value: { kind: 'text', label: 'Auto-compact window', default: 'auto' } },
+      { flag: '--permission-mode', description: 'Permission mode for the session.',
+        value: { kind: 'select', label: 'Permission mode', default: 'auto',
+          options: ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] } },
+      { flag: '--effort', description: 'Effort level for the session.',
+        value: { kind: 'select', label: 'Effort level', default: 'high', options: ['low', 'medium', 'high', 'xhigh', 'max'] } },
+      { flag: '--fallback-model', description: 'Comma-separated models tried in order when the main model is busy or unavailable.',
+        value: { kind: 'text', label: 'Fallback models', default: 'sonnet,haiku' } },
+      { flag: '--model', description: 'An alias (opus, sonnet, haiku) or a full model name.',
+        value: { kind: 'text', label: 'Model name', default: 'opus' } },
+    ],
     // `claude [options] [command] [prompt]`
     initialPrompt: true,
   },
