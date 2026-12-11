@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Loader2, AlertCircle, Save, RefreshCw, FileCode2, GitCompareArrows } from 'lucide-react';
+import { Loader2, AlertCircle, Save, RefreshCw, FileCode2, GitCompareArrows, BookOpen } from 'lucide-react';
 import Editor, { DiffEditor, type OnMount, type DiffOnMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { useAppStore } from '../store/appStore';
 import { toast } from '../store/toastStore';
 import { languageFromPath } from './monacoSetup';
 import { pathToFileUri } from '../lib/lsp/paths';
+import { isMarkdownPath } from '../lib/markdownPreview';
+import { MarkdownPreview } from './MarkdownPreview';
 
 interface FileEditorViewProps {
   path: string;
@@ -81,6 +83,7 @@ export function FileEditorView({ path }: FileEditorViewProps) {
 
   const dirty = tab ? tab.content !== tab.original : false;
   const language = useMemo(() => languageFromPath(path), [path]);
+  const markdown = isMarkdownPath(path);
   // Model key as a proper file:// URI. Passing the raw Windows path would make
   // monaco.Uri.parse() treat 'C:' as a scheme and percent-encode the
   // backslashes, so LSP diagnostics (matched via pathKey) would never attach.
@@ -96,6 +99,12 @@ export function FileEditorView({ path }: FileEditorViewProps) {
   };
 
   useEffect(() => {
+    if (tab?.mode === 'preview') {
+      // Go-to-line needs the editor: leave the preview. The editor's onMount
+      // then applies the pending target.
+      if (navigationTarget?.path === path) setFileTabMode(path, 'edit');
+      return;
+    }
     const ed = tab?.mode === 'diff'
       ? diffEditorRef.current?.getModifiedEditor()
       : editorRef.current;
@@ -176,6 +185,21 @@ export function FileEditorView({ path }: FileEditorViewProps) {
           {path}
         </p>
         <div className="flex items-center gap-1">
+          {markdown && (
+            <button
+              onClick={() => setFileTabMode(path, tab.mode === 'preview' ? 'edit' : 'preview')}
+              className={`flex items-center gap-1 h-5 px-1.5 rounded-md text-[10.5px] transition-colors ${
+                tab.mode === 'preview'
+                  ? 'bg-accent-primary/20 text-accent-primary'
+                  : 'text-text-tertiary hover:text-text-primary hover:bg-fill-hover'
+              }`}
+              title={tab.mode === 'preview' ? 'Switch to plain editor' : 'Show rendered Markdown'}
+              aria-pressed={tab.mode === 'preview'}
+            >
+              {tab.mode === 'preview' ? <FileCode2 size={10} strokeWidth={1.75} /> : <BookOpen size={10} strokeWidth={1.75} />}
+              {tab.mode === 'preview' ? 'Edit' : 'Preview'}
+            </button>
+          )}
           {tab.repoRoot && (
             <button
               onClick={() => setFileTabMode(path, tab.mode === 'diff' ? 'edit' : 'diff')}
@@ -232,6 +256,8 @@ export function FileEditorView({ path }: FileEditorViewProps) {
               <p>{tab.error}</p>
             </div>
           </div>
+        ) : tab.mode === 'preview' ? (
+          <MarkdownPreview path={path} content={tab.content} />
         ) : tab.mode === 'diff' ? (
           <DiffEditor
             // Remount on file switch: the wrapper swaps the inner editor's

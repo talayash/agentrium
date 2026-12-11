@@ -1493,3 +1493,227 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
   color: var(--icon-danger);
   background-color: color-mix(in srgb, var(--icon-danger) var(--icon-tile), var(--icon-tile-base));
 }
+
+/* Rendered Markdown in an editor tab (MarkdownPreview). Reading width, theme
+   tokens only, so dark/light and the user accent apply. */
+.md-preview {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 32px 48px;
+  font-size: var(--text-body);
+  line-height: 1.65;
+  color: rgb(var(--text-primary));
+  overflow-wrap: anywhere;
+}
+.md-preview > :first-child { margin-top: 0; }
+.md-preview h1, .md-preview h2, .md-preview h3,
+.md-preview h4, .md-preview h5, .md-preview h6 {
+  margin: 1.6em 0 0.6em;
+  font-weight: 600;
+  line-height: 1.3;
+  scroll-margin-top: 12px;
+}
+.md-preview h1 { font-size: 1.85em; padding-bottom: 0.3em; border-bottom: 1px solid var(--seam-strong); }
+.md-preview h2 { font-size: 1.45em; padding-bottom: 0.3em; border-bottom: 1px solid var(--seam-strong); }
+.md-preview h3 { font-size: 1.2em; }
+.md-preview h4 { font-size: 1.05em; }
+.md-preview h5, .md-preview h6 { font-size: 1em; color: rgb(var(--text-secondary)); }
+.md-preview p, .md-preview ul, .md-preview ol, .md-preview blockquote,
+.md-preview pre, .md-preview .md-table-wrap { margin: 0 0 1em; }
+.md-preview ul, .md-preview ol { padding-left: 1.6em; }
+.md-preview ul { list-style: disc; }
+.md-preview ol { list-style: decimal; }
+.md-preview ul ul, .md-preview ol ul { list-style: circle; }
+.md-preview li + li, .md-preview li > ul, .md-preview li > ol { margin-top: 0.25em; margin-bottom: 0; }
+.md-preview li.task-list-item { list-style: none; margin-left: -1.4em; }
+.md-preview li.task-list-item input { margin-right: 0.5em; vertical-align: -1px; accent-color: var(--accent-primary); }
+.md-preview a { color: var(--accent-primary); text-decoration: none; cursor: pointer; }
+.md-preview a:hover { text-decoration: underline; }
+.md-preview strong { font-weight: 600; }
+.md-preview del { color: rgb(var(--text-tertiary)); }
+.md-preview blockquote {
+  padding: 0 1em;
+  border-left: 3px solid var(--seam-strong);
+  color: rgb(var(--text-secondary));
+}
+.md-preview code {
+  font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  background: var(--elevation-2);
+}
+.md-preview pre {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--elevation-2);
+  border: 1px solid var(--seam);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.md-preview pre code { padding: 0; background: none; font-size: 0.85em; white-space: pre; }
+.md-preview hr { border: 0; border-top: 1px solid var(--seam-strong); margin: 1.6em 0; }
+.md-preview .md-table-wrap { overflow-x: auto; }
+.md-preview table { border-collapse: collapse; font-size: 0.95em; }
+.md-preview th, .md-preview td { padding: 6px 12px; border: 1px solid var(--seam-strong); text-align: left; }
+.md-preview th { font-weight: 600; background: var(--elevation-1); }
+.md-preview tr:nth-child(2n) td { background: color-mix(in srgb, var(--elevation-1) 50%, transparent); }
+.md-preview img { max-width: 100%; }
+.md-preview .md-image-placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px dashed var(--seam-strong);
+  color: rgb(var(--text-tertiary));
+  font-size: 0.9em;
+}
+.md-preview .md-mermaid {
+  position: relative;
+  margin: 0 0 1em;
+  border-radius: 8px;
+  border: 1px solid var(--seam);
+  background: var(--elevation-1);
+}
+.md-preview .md-mermaid-canvas { padding: 16px; overflow: auto; max-height: 80vh; }
+/* Block + auto margins: centred when it fits, scrollable from the left edge when it does not. */
+.md-preview .md-mermaid-canvas svg { display: block; margin: 0 auto; }
+.md-preview .md-mermaid-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--elevation-2);
+  border: 1px solid var(--seam);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.md-preview .md-mermaid:hover .md-mermaid-tools,
+.md-preview .md-mermaid-tools:focus-within { opacity: 1; }
+.md-preview .md-mermaid-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: rgb(var(--text-secondary));
+  font-size: 10.5px;
+}
+.md-preview .md-mermaid-tools button:hover:not(:disabled) { background: var(--fill-hover); color: rgb(var(--text-primary)); }
+.md-preview .md-mermaid-tools button:disabled { opacity: 0.4; }
+.md-preview .md-mermaid-zoom-label { min-width: 38px !important; font-variant-numeric: tabular-nums; }
+.md-preview .md-mermaid-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 64px;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.9em;
+}
+.md-preview .md-mermaid-error {
+  margin: 0 0 1em;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #f87171 45%, transparent);
+  background: color-mix(in srgb, #f87171 8%, transparent);
+}
+.md-preview .md-mermaid-error p { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: #f87171; font-weight: 600; }
+.md-preview .md-mermaid-error pre { margin: 6px 0 0; white-space: pre-wrap; }
+/* Mermaid lays a diagram out by measuring its labels right after styling them.
+   The reduce-motion cascade above turns every style change into a 1 ms
+   transition, so those measurements read pre-change values and the layout
+   explodes. Same specificity, later in the file: wins over the cascade. */
+:root [id^="dagentrium-mermaid-"],
+:root [id^="dagentrium-mermaid-"] *,
+:root [id^="dagentrium-mermaid-"] *::before,
+:root [id^="dagentrium-mermaid-"] *::after,
+:root .md-mermaid-canvas *,
+:root .md-mermaid-canvas *::before,
+:root .md-mermaid-canvas *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+}
+
+/* Hand-written SVG diagrams from the document (InlineSvg). They are drawn for
+   white paper (dark text, pale fills), so they sit on a white card in both
+   themes; the caption follows the document text. */
+/* The document's SVG keeps its style attributes (diagrams colour shapes with
+   them), so it could ask for position:fixed and a huge z-index and cover the
+   whole app. Paint containment makes this box the containing block for fixed
+   descendants, clips them to it and gives it its own stacking context. */
+.md-preview .md-inline-svg { margin: 0 0 1em; overflow-x: auto; contain: paint; }
+.md-preview .md-inline-svg figure { margin: 0; }
+.md-preview .md-inline-svg > svg,
+.md-preview .md-inline-svg figure > svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d1d1f;
+  font-family: inherit;
+}
+.md-preview .md-inline-svg figcaption {
+  margin-top: 0.5em;
+  text-align: center;
+  font-size: 0.9em;
+  color: rgb(var(--text-secondary));
+}
+
+/* GitHub alerts (> [!NOTE] ...), GitHub's colours per theme. */
+.md-preview .md-alert {
+  --md-alert: #4493f8;
+  margin: 0 0 1em;
+  padding: 8px 14px;
+  border-left: 3px solid var(--md-alert);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--md-alert) 7%, transparent);
+}
+.md-preview .md-alert > :last-child { margin-bottom: 0; }
+.md-preview .md-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0.4em;
+  font-weight: 600;
+  color: var(--md-alert);
+}
+.md-preview .md-alert-note { --md-alert: #4493f8; }
+.md-preview .md-alert-tip { --md-alert: #3fb950; }
+.md-preview .md-alert-important { --md-alert: #ab7df8; }
+.md-preview .md-alert-warning { --md-alert: #d29922; }
+.md-preview .md-alert-caution { --md-alert: #f85149; }
+:root[data-theme="light"] .md-preview .md-alert-note { --md-alert: #0969da; }
+:root[data-theme="light"] .md-preview .md-alert-tip { --md-alert: #1a7f37; }
+:root[data-theme="light"] .md-preview .md-alert-important { --md-alert: #8250df; }
+:root[data-theme="light"] .md-preview .md-alert-warning { --md-alert: #9a6700; }
+:root[data-theme="light"] .md-preview .md-alert-caution { --md-alert: #d1242f; }
+
+/* Raw-HTML label blocks (rehypeLabelledBlocks): <div|li><b>Label</b> text. */
+.md-preview .md-label { display: block; font-weight: 600; color: rgb(var(--text-primary)); }
+.md-preview .md-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0 0 1em;
+}
+.md-preview .md-cards > div {
+  padding: 10px 12px;
+  border: 1px solid var(--seam);
+  border-top: 2px solid var(--accent-primary);
+  border-radius: 8px;
+  background: var(--elevation-2);
+  color: rgb(var(--text-secondary));
+  font-size: 0.93em;
+}
+.md-preview .md-cards > div .md-label { margin-bottom: 0.2em; }
