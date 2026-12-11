@@ -14,6 +14,10 @@ import { readBufferTail } from '../lib/terminalScreen';
 import { useNotification } from './useNotification';
 import { useWindowFocused } from './useWindowFocused';
 import { useSessionAttentionStore } from '../store/sessionAttentionStore';
+import { usePromptMenuStore } from '../store/promptMenuStore';
+import { parsePromptMenu } from '../lib/promptMenu';
+import { useActivityStore } from '../store/activityStore';
+import { describeActivity } from '../lib/activity';
 
 const POLL_INTERVAL_MS = 500;
 const BUSY_WINDOW_MS = 600;
@@ -44,6 +48,10 @@ export function useSessionStateDetection(): void {
       const dnd = app.dndEnabled && isWithinDnd(app.dndStart, app.dndEnd, new Date());
       let needsSound = false;
       let newAlert = false;
+      const menus = usePromptMenuStore.getState();
+      menus.retain(new Set(store.terminals.keys()));
+      const activity = useActivityStore.getState();
+      activity.retain(new Set(store.terminals.keys()));
       for (const id of new Set([...attention.pending, ...attention.acknowledged, ...notifiedRef.current, ...completedRef.current, ...submissionsRef.current.keys()])) {
         if (!store.terminals.has(id)) {
           attention.clear(id);
@@ -56,6 +64,8 @@ export function useSessionStateDetection(): void {
       for (const [id, inst] of store.terminals) {
         // Claude terminals only - skip plain shells and script children.
         if (inst.scriptParentId || inst.isShellTerminal) {
+          menus.put(id, null);
+          activity.put(id, null);
           completedRef.current.delete(id);
           attention.clear(id);
           notifiedRef.current.delete(id);
@@ -65,6 +75,8 @@ export function useSessionStateDetection(): void {
         // Exited process: pin to stopped and re-arm notifications.
         if (inst.config.status === 'Stopped' || inst.config.status === 'Error') {
           completedRef.current.delete(id);
+          menus.put(id, null);
+          activity.put(id, null);
           store.setTerminalState(id, 'stopped');
           notifiedRef.current.delete(id);
           attention.clear(id);
@@ -107,6 +119,17 @@ export function useSessionStateDetection(): void {
         // Insight-only sessions hide the terminal, so a prompt there (even one the
         // TUI keeps redrawing, which classifies as busy) must raise attention.
         const needsUser = effectiveViewMode(inst) === 'insight' && needsTerminal(lines, false);
+
+        // The inbox's quick replies. Only while a prompt is up; without a
+        // mounted buffer keep the last menu, like the state above.
+        if (inst.xterm) menus.put(id, state === 'waiting' || needsUser ? parsePromptMenu(lines) : null);
+        // The card's live activity line. While busy, a screen with no
+        // readable activity keeps the last one instead of flickering.
+        if (state !== 'busy') activity.put(id, null);
+        else if (inst.xterm) {
+          const now = describeActivity(lines);
+          if (now) activity.put(id, now);
+        }
 
         if (state === 'waiting' || needsUser || completedRef.current.has(id)) {
           const lookingAtIt = id === store.activeTerminalId && focusedRef.current;

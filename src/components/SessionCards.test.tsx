@@ -6,6 +6,7 @@ import { SessionCards } from './SessionCards';
 import { useTerminalStore } from '../store/terminalStore';
 import { useAppStore } from '../store/appStore';
 import { useSessionAttentionStore } from '../store/sessionAttentionStore';
+import { useActivityStore } from '../store/activityStore';
 
 beforeEach(() => {
   useSessionAttentionStore.setState({ pending: new Set(), acknowledged: new Set() });
@@ -21,6 +22,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('session card context', () => {
+  it('shows what a working session is doing in place of its folder, on the same row', () => {
+    useActivityStore.setState({ activities: new Map([['one', 'Editing auth.rs']]) });
+    useTerminalStore.setState({ terminalStates: new Map([['one', 'busy']]) });
+    render(<SessionCards />);
+    expect(screen.getByText('Editing auth.rs').getAttribute('title')).toBe('Editing auth.rs in project');
+    expect(screen.queryByText('project')).toBeNull();
+    act(() => useTerminalStore.getState().setTerminalState('one', 'idle'));
+    expect(screen.queryByText('Editing auth.rs')).toBeNull();
+    expect(screen.getByText('project')).toBeTruthy();
+    useActivityStore.setState({ activities: new Map() });
+  });
+
   it('pulses only while a running session is busy', () => {
     useTerminalStore.setState({ terminalStates: new Map([['one', 'idle']]) });
     render(<SessionCards />);

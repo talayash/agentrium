@@ -71,6 +71,20 @@ they do not establish that a task or its tests passed. Failure entries use the
 exit status of processes launched by Agentrium; commands run internally by an
 agent do not expose separate exit statuses to the inbox.
 
+### Needs you
+
+When a session other than the one in front of you is waiting on a prompt, a
+**Needs you** strip appears above the session list. Each row shows the agent's
+question. When the prompt is a short menu (up to three options), its options
+appear as buttons, so you can answer without switching sessions. Agentrium
+reads the screen again right before sending; if the prompt has changed, it
+sends nothing and asks you to open the session. Click the row itself to open
+the session. The session list below keeps your own order and never moves.
+
+The status bar shows how many sessions need you, are working, and have a
+finished response you have not opened. Click **need you** to jump to the next
+waiting session.
+
 ## Send context to agents
 
 Nothing here types into a running agent. Context is staged in the prompt editor

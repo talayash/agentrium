@@ -8,6 +8,9 @@ import { ProgressStripe } from './ui/ProgressStripe';
 import { ContactModal } from './ContactModal';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { toast } from '../store/toastStore';
+import { useInboxSummary } from '../hooks/useInboxSummary';
+import { useTerminalStore } from '../store/terminalStore';
+import { useSessionAttentionStore } from '../store/sessionAttentionStore';
 
 // Permanent invite (set to never expire in Discord). Installed builds cannot be
 // hot-fixed, so a revoked or expiring invite here breaks the button for good.
@@ -46,6 +49,7 @@ export function StatusBar() {
         </div>
       )}
       <div className="h-[var(--h-status)] flex items-center justify-end gap-1 px-2 material-chrome border-t border-seam-strong text-[11px] select-none">
+        <InboxCounts />
         <button
           type="button"
           onClick={() => {
@@ -93,6 +97,39 @@ export function StatusBar() {
       <AnimatePresence>
         {contactOpen && <ContactModal onClose={() => setContactOpen(false)} />}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Switchboard counts at the left of the status bar: how many sessions need
+ * you, are working, or finished a turn you have not opened. "Need you" jumps
+ * to the first waiting session that is not already in front of you.
+ */
+export function InboxCounts() {
+  const { needs, working, review } = useInboxSummary();
+  const activeTerminalId = useTerminalStore((s) => s.activeTerminalId);
+  if (needs.length === 0 && working === 0 && review === 0) return null;
+  const next = needs.find((id) => id !== activeTerminalId) ?? needs[0];
+
+  return (
+    <div className="mr-auto flex items-center gap-3 px-1 tabular-nums text-text-tertiary" aria-label="Sessions">
+      {needs.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!next) return;
+            useSessionAttentionStore.getState().acknowledge(next);
+            useTerminalStore.getState().setActiveTerminal(next);
+          }}
+          title="Go to the next session waiting on you"
+          className="h-5 px-1.5 -mx-1.5 rounded font-medium inbox-strip-title hover:bg-fill-hover transition-colors duration-100"
+        >
+          {needs.length} need{needs.length === 1 ? 's' : ''} you
+        </button>
+      )}
+      {working > 0 && <span>{working} working</span>}
+      {review > 0 && <span>{review} to review</span>}
     </div>
   );
 }
