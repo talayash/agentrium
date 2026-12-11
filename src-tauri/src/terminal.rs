@@ -343,9 +343,75 @@ fn configure_agent_environment(
     for key in PARENT_SESSION_VARS {
         cmd.env_remove(key);
     }
+    apply_utf8_locale(cmd, env_vars);
     for (key, value) in env_vars {
         cmd.env(key, value);
     }
+}
+
+/// macOS hands an app launched from Finder or the Dock no locale variables,
+/// and a login shell does not add any (Terminal.app and iTerm set `LANG`
+/// themselves). Without one, `pbcopy` / `pbpaste` - which Claude Code uses to
+/// copy and paste - read and write text as MacRoman, so "données" comes back
+/// as "donn√©es". Like Terminal.app, give the session `LANG=<system
+/// locale>.UTF-8` when neither Agentrium's environment nor the profile sets
+/// `LANG`, `LC_ALL` or `LC_CTYPE`. No-op on other platforms.
+fn apply_utf8_locale(cmd: &mut CommandBuilder, env_vars: &HashMap<String, String>) {
+    #[cfg(target_os = "macos")]
+    {
+        let is_set = |k: &str| env_vars.contains_key(k) || std::env::var_os(k).is_some_and(|v| !v.is_empty());
+        if let Some(lang) = utf8_lang_to_set(is_set, macos_system_locale(), |l| {
+            std::path::Path::new("/usr/share/locale").join(l).is_dir()
+        }) {
+            cmd.env("LANG", lang);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (cmd, env_vars);
+}
+
+/// The macOS UI locale (`AppleLocale`, e.g. `fr_FR` or `en_GB@rg=frzzzz`),
+/// read once per run.
+#[cfg(target_os = "macos")]
+fn macos_system_locale() -> Option<&'static str> {
+    static LOCALE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    LOCALE
+        .get_or_init(|| {
+            let out = std::process::Command::new("/usr/bin/defaults")
+                .args(["read", "-g", "AppleLocale"])
+                .output()
+                .ok()?;
+            out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        })
+        .as_deref()
+}
+
+/// `LANG` value to give a session, or `None` when a locale variable is already
+/// set. `system_locale` is the OS UI locale (`fr_FR`, `en_GB@rg=frzzzz`);
+/// its `<ll>_<RR>.UTF-8` form is used when `locale_exists` accepts it, else
+/// `en_US.UTF-8`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn utf8_lang_to_set(
+    is_set: impl Fn(&str) -> bool,
+    system_locale: Option<&str>,
+    locale_exists: impl Fn(&str) -> bool,
+) -> Option<String> {
+    if ["LC_ALL", "LC_CTYPE", "LANG"].iter().any(|k| is_set(k)) {
+        return None;
+    }
+    let candidate = system_locale
+        .map(|l| l.split('@').next().unwrap_or("").trim())
+        .filter(|l| {
+            let mut parts = l.split('_');
+            let (lang, region) = (parts.next().unwrap_or(""), parts.next());
+            parts.next().is_none()
+                && (2..=3).contains(&lang.len())
+                && lang.chars().all(|c| c.is_ascii_lowercase())
+                && region.is_some_and(|r| r.len() == 2 && r.chars().all(|c| c.is_ascii_uppercase()))
+        })
+        .map(|l| format!("{l}.UTF-8"))
+        .filter(|l| locale_exists(l));
+    Some(candidate.unwrap_or_else(|| "en_US.UTF-8".to_string()))
 }
 
 /// Set by a Claude Code session on its tool shells. An Agentrium started from
@@ -1026,6 +1092,7 @@ impl TerminalManager {
         };
 
         let mut cmd = cmd;
+        apply_utf8_locale(&mut cmd, &HashMap::new());
         if !working_directory.is_empty() {
             cmd.cwd(&working_directory);
         }
@@ -1152,6 +1219,7 @@ impl TerminalManager {
         };
 
         let mut cmd = cmd;
+        apply_utf8_locale(&mut cmd, &HashMap::new());
         if !working_directory.is_empty() {
             cmd.cwd(&working_directory);
         }
@@ -1486,6 +1554,27 @@ mod tests {
         assert!(!TerminalManager::is_spawnable_env("A=B", "x"));
         assert!(!TerminalManager::is_spawnable_env("FOO", "a\0b"));
         assert!(!TerminalManager::is_spawnable_env("F\0O", "x"));
+    }
+
+    /// macOS GUI apps get no LANG; without a UTF-8 locale pbcopy / pbpaste in
+    /// the session turn "données" into "donn√©es" (MacRoman).
+    #[test]
+    fn utf8_lang_follows_the_system_locale_only_when_no_locale_is_set() {
+        let unset = |_: &str| false;
+        let all = |_: &str| true;
+        assert_eq!(utf8_lang_to_set(unset, Some("fr_FR"), all).as_deref(), Some("fr_FR.UTF-8"));
+        // region override suffix is dropped
+        assert_eq!(utf8_lang_to_set(unset, Some("en_GB@rg=frzzzz"), all).as_deref(), Some("en_GB.UTF-8"));
+        // unknown, malformed or region-less locales fall back
+        assert_eq!(utf8_lang_to_set(unset, Some("fr_FR"), |_| false).as_deref(), Some("en_US.UTF-8"));
+        assert_eq!(utf8_lang_to_set(unset, Some("fr"), all).as_deref(), Some("en_US.UTF-8"));
+        assert_eq!(utf8_lang_to_set(unset, Some("zh-Hans_CN"), all).as_deref(), Some("en_US.UTF-8"));
+        assert_eq!(utf8_lang_to_set(unset, Some("../x_YY"), all).as_deref(), Some("en_US.UTF-8"));
+        assert_eq!(utf8_lang_to_set(unset, None, all).as_deref(), Some("en_US.UTF-8"));
+        // any locale variable already set (app env or profile) wins
+        for key in ["LANG", "LC_ALL", "LC_CTYPE"] {
+            assert_eq!(utf8_lang_to_set(|k: &str| k == key, Some("fr_FR"), all), None, "{key}");
+        }
     }
 
     #[test]
