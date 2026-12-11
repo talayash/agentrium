@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.46.0",
+    "date": "2026-12-11",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Markdown preview",
+        "description": "Open a Markdown file and switch to Preview to read it rendered, with tables, task lists, Mermaid diagrams, inline SVG and GitHub-style alerts."
+      },
+      {
+        "title": "Quick add for agent arguments",
+        "description": "The arguments box now takes Enter for a new line, links to the Claude CLI reference, and offers tick-boxes for common Claude flags such as --model and --effort."
+      },
+      {
+        "title": "Accented text pastes correctly on macOS",
+        "description": "Sessions on macOS now start with a UTF-8 locale, so accented text copied between Claude Code sessions no longer comes back garbled."
+      },
+      {
+        "title": "GitHub link in the status bar",
+        "description": "The status bar now links to the Agentrium repository on GitHub."
+      }
+    ]
+  },
+  {
     "version": "1.45.2",
     "date": "2026-12-06",
     "features": [
