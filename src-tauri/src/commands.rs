@@ -2028,6 +2028,16 @@ fn notification_err(msg: String) -> String {
 pub async fn send_notification(title: String, body: String) -> Result<(), String> {
     wrap_cmd("send_notification", async move {
         tokio::task::spawn_blocking(move || {
+            // macOS attributes every notification to an app. Without this,
+            // mac-notification-sys looks up an app literally named
+            // "use_default", which pops a "Where is use_default?" chooser and
+            // falls back to Finder. Setting our own bundle id (tauri.conf.json
+            // `identifier`) skips that lookup. It only takes effect once per
+            // process; later calls return AlreadySet, which is fine to ignore.
+            #[cfg(target_os = "macos")]
+            {
+                let _ = notify_rust::set_application("com.claudeterminal.desktop");
+            }
             notify_rust::Notification::new()
                 .summary(&title)
                 .body(&body)
