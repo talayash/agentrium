@@ -4,6 +4,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { SearchAddon } from '@xterm/addon-search';
+import { patchSearchRecursion } from '../lib/xtermSearchPatch';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { SerializeAddon } from '@xterm/addon-serialize';
@@ -205,6 +206,7 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     terminal.loadAddon(fitAddon);
     terminal.loadAddon(webLinksAddon);
     terminal.loadAddon(searchAddon);
+    patchSearchRecursion(searchAddon, terminal);
     terminal.loadAddon(serializeAddon);
     searchAddonRef.current = searchAddon;
     fitAddonRef.current = fitAddon;

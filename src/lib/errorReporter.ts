@@ -14,14 +14,16 @@ const NOISE_PATTERNS: readonly RegExp[] = [
   // render service is disposed - so a terminal created and torn down inside a
   // single frame (a grid re-layout) lands a callback on a dead service. The
   // terminal is already gone, so nothing is broken. Upstream race; revisit if
-  // xterm ever guards those callbacks.
+  // xterm ever guards those callbacks. Second form is WebKit's wording (macOS).
   /Cannot read properties of undefined \(reading 'dimensions'\)/,
+  /undefined is not an object \(evaluating '[\w.]*\.dimensions'\)/,
   // @xterm/addon-webgl 0.18 `_updateModel` reads `buffer.lines.get(row +
   // ydisp).loadCell(...)` with no bounds check. When the buffer shrinks
   // (resize, clear, alt-screen switch) between a render being scheduled and
   // drawn, that row no longer exists and the frame throws; the next frame
   // draws the new buffer correctly. Upstream race, nothing for us to fix.
   /Cannot read properties of undefined \(reading 'loadCell'\)/,
+  /undefined is not an object \(evaluating '[\w.()+]*\.loadCell'\)/,
 ];
 
 /**

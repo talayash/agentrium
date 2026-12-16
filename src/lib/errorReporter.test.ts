@@ -61,6 +61,24 @@ describe('reportError noise filtering', () => {
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
+  it('drops the WebKit (macOS) wording of the disposed-viewport TypeError', () => {
+    reportError('TypeError', "TypeError: undefined is not an object (evaluating 'this._renderer.value.dimensions')");
+
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('drops the WebKit wording of the webgl row race TypeError', () => {
+    reportError('TypeError', "TypeError: undefined is not an object (evaluating 'e.lines.get(t+i).loadCell')");
+
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('still reports a WebKit TypeError about other properties', () => {
+    reportError('TypeError', "TypeError: undefined is not an object (evaluating 'this.config.dimensionsX')");
+
+    expect(invokeMock).toHaveBeenCalledOnce();
+  });
+
   it('drops the webgl renderer row race TypeError', () => {
     reportError('TypeError', "Uncaught TypeError: Cannot read properties of undefined (reading 'loadCell')");
 
