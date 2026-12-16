@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.46.1",
+    "date": "2026-12-16",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Needs you inbox",
+        "description": "Background sessions waiting on a prompt now show above the session list with the agent question and one-click replies. The status bar counts how many sessions need you."
+      },
+      {
+        "title": "Terminal search on long lines",
+        "description": "Searching a terminal no longer crashes on very long wrapped lines."
+      },
+      {
+        "title": "Cleaner macOS notifications",
+        "description": "macOS no longer asks \"Where is use_default?\" when Agentrium shows a notification."
+      }
+    ]
+  },
+  {
     "version": "1.46.0",
     "date": "2026-12-11",
     "features": [
