@@ -2032,11 +2032,24 @@ pub async fn send_notification(title: String, body: String) -> Result<(), String
             // mac-notification-sys looks up an app literally named
             // "use_default", which pops a "Where is use_default?" chooser and
             // falls back to Finder. Setting our own bundle id (tauri.conf.json
-            // `identifier`) skips that lookup. It only takes effect once per
-            // process; later calls return AlreadySet, which is fine to ignore.
+            // `identifier`) skips that lookup. Once it succeeds, later calls
+            // return AlreadySet, which is fine to ignore. Any other error
+            // (CouldNotSet: bundle id not registered with LaunchServices, e.g.
+            // under `tauri dev` or a quarantined DMG) means show() will fall
+            // back to "use_default", so report it, once per process.
             #[cfg(target_os = "macos")]
             {
-                let _ = notify_rust::set_application("com.claudeterminal.desktop");
+                static REPORTED: std::sync::Once = std::sync::Once::new();
+                if let Err(e) = notify_rust::set_application("com.claudeterminal.desktop") {
+                    let msg = e.to_string();
+                    // notify_rust::Error does not expose its kind, so match
+                    // mac-notification-sys's AlreadySet Display text.
+                    if !msg.contains("can only be set once") {
+                        REPORTED.call_once(|| {
+                            error_reporter::report_bg("notification_set_application", msg);
+                        });
+                    }
+                }
             }
             notify_rust::Notification::new()
                 .summary(&title)
