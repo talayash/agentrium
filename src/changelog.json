@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.46.2",
+    "date": "2026-12-21",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      { "title": "Rovo CLI preset", "description": "New Agent now offers a Rovo CLI preset. It runs `rovo run` and leaves sign-in to the CLI." }
+    ]
+  },
+  {
     "version": "1.46.1",
     "date": "2026-12-16",
     "features": [
