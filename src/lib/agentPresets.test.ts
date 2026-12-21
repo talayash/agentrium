@@ -12,8 +12,8 @@ describe('agent presets', () => {
     }
   });
 
-  it('ships the five agreed presets plus a custom entry', () => {
-    expect(AGENT_PRESETS.map(p => p.id)).toEqual(['opencode', 'gemini', 'aider', 'goose', 'qwen', 'custom']);
+  it('lists the CLI presets before the custom entry', () => {
+    expect(AGENT_PRESETS.map(p => p.id)).toEqual(['opencode', 'gemini', 'aider', 'goose', 'qwen', 'rovo', 'custom']);
   });
 
   it('provider defaults map key env and endpoint env', () => {

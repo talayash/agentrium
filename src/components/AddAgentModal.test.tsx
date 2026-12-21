@@ -32,6 +32,19 @@ describe('AddAgentModal', () => {
     expect(useAgentRegistryStore.getState().addAgentOpen).toBe(false);
   });
 
+  it('switching to Rovo CLI saves the run subcommand and clears prior keys and resume flags', async () => {
+    invoke.mockImplementation(async (cmd, args) => cmd === 'save_custom_agent' ? { ...args.agent, id: 'a1' } : []);
+    render(<AddAgentModal />);
+    fireEvent.click(screen.getByText('OpenCode'));
+    fireEvent.click(screen.getByText('Rovo CLI'));
+    fireEvent.click(screen.getByText('Add Agent'));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('save_custom_agent', {
+      agent: expect.objectContaining({
+        binary: 'rovo', default_args: ['run'], required_env: [], bindings: [], resume_flag: null,
+      }),
+    }));
+  });
+
   it('rejects an empty command before calling the backend', () => {
     render(<AddAgentModal />);
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Thing' } });
