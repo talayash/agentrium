@@ -52,6 +52,12 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
     installUrl: 'https://github.com/QwenLM/qwen-code', installHint: 'npm install -g @qwen-code/qwen-code',
   },
   {
+    id: 'rovo', name: 'Rovo CLI', binary: 'rovo',
+    defaultArgs: ['run'], resumeFlag: null, color: '#5AC8FA',
+    requiredEnv: [],
+    installUrl: 'https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta', installHint: null,
+  },
+  {
     id: 'custom', name: '', binary: '',
     defaultArgs: [], resumeFlag: null, color: '#5AC8FA',
     requiredEnv: [], installUrl: null, installHint: null,
