@@ -61,6 +61,10 @@ variables, so the redirect silently does nothing.
 
 What is still shared with prod even with the suffix (all low risk, but know it):
 
+- **The `agentrium://` link handler**, one per Windows user. QA and dev builds
+  leave it alone at launch and take it only when you click sign in there. The
+  installed app takes it back on its next launch or sign-in. Builds from
+  before this rule still grab it at launch.
 - **Terminal log files** in `ClaudeTerminal\logs` (`commands.rs` hard-codes the
   unsuffixed dir). QA writes new, uniquely named files there and only deletes
   paths that its own DB points at, so prod logs are not touched.
