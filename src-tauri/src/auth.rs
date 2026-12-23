@@ -135,6 +135,35 @@ pub(crate) fn session_user(fetched: Result<AuthUser, String>, cached: Option<Aut
 /// `agentrium://auth-return` deep link.
 const API_BASE: &str = "https://agentrium-api.vercel.app";
 const CALLBACK_URL: &str = "agentrium://auth-return";
+const URL_SCHEME: &str = "agentrium";
+
+/// The OS keeps one handler per user for `agentrium://`, shared by every build
+/// on the machine. Only the installed app takes it just by launching: a dev or
+/// QA build doing so sends the user's next sign-in to an exe whose dev server
+/// is long gone. Those builds claim it in `start_oauth_login` instead.
+fn claims_scheme_at_launch(debug_build: bool, instance_suffix: &str) -> bool {
+    !debug_build && instance_suffix.is_empty()
+}
+
+/// Launch-time claim; a no-op for dev and QA builds.
+pub fn claim_scheme_at_launch(app: &tauri::AppHandle) {
+    if claims_scheme_at_launch(cfg!(debug_assertions), &crate::instance_suffix()) {
+        claim_scheme(app);
+    }
+}
+
+/// Make this exe the OS handler for `agentrium://`. Failure is not fatal: the
+/// installer's own registration usually still stands. macOS always answers
+/// "unsupported" because the scheme comes from the app bundle there.
+fn claim_scheme(app: &tauri::AppHandle) {
+    use tauri_plugin_deep_link::DeepLinkExt;
+    if let Err(e) = app.deep_link().register(URL_SCHEME) {
+        if !cfg!(target_os = "macos") {
+            eprintln!("[auth] could not register the {URL_SCHEME}:// handler: {e}");
+            error_reporter::report_bg("auth_register_scheme", format!("could not register {URL_SCHEME}:// handler: {e}"));
+        }
+    }
+}
 
 /// Providers the broker accepts. Must stay in sync with the zod enum in
 /// `agentrium-api/src/app/api/auth/desktop/start/route.ts`.
@@ -156,6 +185,7 @@ pub struct StartOAuthLoginResult {
 /// validates against the pending map before exchanging the code for tokens.
 #[command]
 pub async fn start_oauth_login(
+    app: tauri::AppHandle,
     provider: String,
     pending: State<'_, Arc<PendingMap>>,
 ) -> Result<StartOAuthLoginResult, String> {
@@ -170,6 +200,10 @@ pub async fn start_oauth_login(
                 "unsupported OAuth provider: {provider}"
             )));
         }
+
+        // Only the process holding this attempt's PKCE verifier can finish it,
+        // so take the link back from whichever build registered it last.
+        claim_scheme(&app);
 
         let state = generate_state();
         let (verifier, challenge) = generate_pkce();
@@ -1025,6 +1059,16 @@ mod tests {
         let got = parse_auth_return("agentrium:///auth-return?state=st-2&code=zzz").unwrap().unwrap();
         assert_eq!(got.code, "zzz");
         assert_eq!(got.state, "st-2");
+    }
+
+    #[test]
+    fn only_the_installed_app_claims_sign_in_links_at_launch() {
+        assert!(claims_scheme_at_launch(false, ""));
+        // A QA or dev build that merely runs must not take the user's
+        // installed app out of the sign-in flow.
+        assert!(!claims_scheme_at_launch(true, ""));
+        assert!(!claims_scheme_at_launch(true, ".qa"));
+        assert!(!claims_scheme_at_launch(false, ".qa"));
     }
 
     #[test]

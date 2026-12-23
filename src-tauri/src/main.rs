@@ -204,8 +204,7 @@ fn main() {
             #[cfg(desktop)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                // register() is idempotent; safe to call every launch during dev.
-                let _ = app.deep_link().register("agentrium");
+                auth::claim_scheme_at_launch(app.handle());
 
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
