@@ -34,6 +34,8 @@ mod browser;
 mod insight_parse;
 mod insight;
 mod context_usage;
+mod status_line;
+mod usage_limits;
 mod question_hook;
 mod orchestrator;
 
@@ -75,6 +77,12 @@ pub struct AppState {
 }
 
 fn main() {
+    // Claude's status line pipe stage: no window, no telemetry, no app state.
+    if std::env::args_os().nth(1).is_some_and(|a| a == status_line::RELAY_FLAG) {
+        status_line::run_relay();
+        return;
+    }
+
     // Arm the reporter before anything can fail: version + persisted consent
     // flag are available immediately; the installation id is attached later in
     // setup() once the database is open. This makes startup crashes (including
@@ -225,6 +233,7 @@ fn main() {
             commands::insight_start,
             commands::insight_stop,
             commands::get_context_usage,
+            commands::get_usage_limits,
             commands::save_profile,
             commands::get_profiles,
             commands::delete_profile,

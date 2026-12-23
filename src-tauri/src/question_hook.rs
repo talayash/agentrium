@@ -165,6 +165,16 @@ pub fn handle_request(
     HookResponse { status: 204, emit: Some((terminal_id.to_string(), record)) }
 }
 
+/// The terminal a receiver URL names, when its token is valid.
+pub(crate) fn authorized_terminal(url: &str) -> Option<String> {
+    let terminal_id = query_param(url, "terminal")?;
+    let reg = lock();
+    let entry = reg.entries.get(terminal_id)?;
+    query_param(url, "token")
+        .is_some_and(|t| token_matches(&entry.token, t))
+        .then(|| terminal_id.to_string())
+}
+
 /// The settings document passed through `--settings`.
 pub fn settings_json(port: u16, terminal_id: &str, token: &str) -> Value {
     json!({
@@ -280,7 +290,8 @@ impl Drop for HookGuard {
 /// append (`--settings <path>`) plus a revoke guard. `None` skips the hook
 /// (the terminal still starts) when the file cannot be written or its path
 /// would not reach Claude unchanged through the spawn shell.
-pub fn prepare(terminal_id: &str, port: u16) -> Option<(Vec<String>, HookGuard)> {
+/// `status_line` is the opt-in quota relay (`status_line.rs`).
+pub fn prepare(terminal_id: &str, port: u16, status_line: Option<Value>) -> Option<PreparedHook> {
     let dir = match settings_dir() {
         Ok(d) => d,
         Err(e) => {
@@ -288,18 +299,32 @@ pub fn prepare(terminal_id: &str, port: u16) -> Option<(Vec<String>, HookGuard)>
             return None;
         }
     };
-    prepare_in(&dir, terminal_id, port, cfg!(target_os = "windows"))
+    prepare_in(&dir, terminal_id, port, status_line, cfg!(target_os = "windows"))
+}
+
+pub struct PreparedHook {
+    /// `--settings <path>`.
+    pub args: Vec<String>,
+    /// Where the status line relay posts, when one was requested.
+    pub relay_url: Option<String>,
+    pub guard: HookGuard,
 }
 
 pub(crate) fn prepare_in(
     dir: &Path,
     terminal_id: &str,
     port: u16,
+    status_line: Option<Value>,
     windows: bool,
-) -> Option<(Vec<String>, HookGuard)> {
+) -> Option<PreparedHook> {
     let token = lock().issue(terminal_id);
     let guard = HookGuard { terminal_id: Some(terminal_id.to_string()) };
-    let path = match write_settings_file_in(dir, &settings_json(port, terminal_id, &token).to_string()) {
+    let relay_url = status_line.is_some().then(|| crate::status_line::relay_url(port, terminal_id, &token));
+    let mut settings = settings_json(port, terminal_id, &token);
+    if let Some(status_line) = status_line {
+        settings["statusLine"] = status_line;
+    }
+    let path = match write_settings_file_in(dir, &settings.to_string()) {
         Ok(p) => p,
         Err(e) => {
             report_once("question_hook_settings_write", e);
@@ -319,7 +344,7 @@ pub(crate) fn prepare_in(
         report_once("question_hook_unsafe_path", "Hook settings path is not shell-safe".to_string());
         return None;
     }
-    Some((vec!["--settings".to_string(), arg], guard))
+    Some(PreparedHook { args: vec!["--settings".to_string(), arg], relay_url, guard })
 }
 
 /// Forget a terminal's token and delete its settings file (terminal closed
@@ -534,7 +559,7 @@ mod tests {
     fn prepare_writes_a_settings_file_the_receiver_accepts_and_guard_revokes() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("hook-settings");
-        let (args, guard) = prepare_in(&dir, "prep-T1", 4321, cfg!(target_os = "windows")).expect("hook prepared");
+        let PreparedHook { args, guard, .. } = prepare_in(&dir, "prep-T1", 4321, None, cfg!(target_os = "windows")).expect("hook prepared");
         assert_eq!(args[0], "--settings");
         let path = PathBuf::from(&args[1]);
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -552,7 +577,7 @@ mod tests {
     #[test]
     fn disarmed_guard_keeps_the_hook_until_revoke() {
         let tmp = tempfile::tempdir().unwrap();
-        let (args, guard) = prepare_in(tmp.path(), "prep-T2", 1, cfg!(target_os = "windows")).expect("hook prepared");
+        let PreparedHook { args, guard, .. } = prepare_in(tmp.path(), "prep-T2", 1, None, cfg!(target_os = "windows")).expect("hook prepared");
         guard.disarm();
         let path = PathBuf::from(&args[1]);
         assert!(path.exists());
@@ -564,10 +589,10 @@ mod tests {
     fn unsafe_settings_path_skips_the_hook() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("o'brien");
-        assert!(prepare_in(&dir, "prep-T3", 1, false).is_none());
+        assert!(prepare_in(&dir, "prep-T3", 1, None, false).is_none());
         assert!(std::fs::read_dir(&dir).unwrap().next().is_none(), "file removed");
         let dir = tmp.path().join("100%");
-        assert!(prepare_in(&dir, "prep-T4", 1, true).is_none());
+        assert!(prepare_in(&dir, "prep-T4", 1, None, true).is_none());
     }
 
     #[test]

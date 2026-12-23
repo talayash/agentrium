@@ -10,6 +10,7 @@ import { RaceSidebarGroups } from './RaceSidebarGroups';
 import { OrchestrationSidebarGroups } from './OrchestrationSidebarGroups';
 import { RaceHistory } from './RaceHistory';
 import { InboxStrip } from './InboxStrip';
+import { LimitStrip } from './LimitStrip';
 import { useTerminalStore } from '../store/terminalStore';
 import { IconTile } from './ui/IconTile';
 import { Tooltip } from './ui/Tooltip';
@@ -163,6 +164,7 @@ export function Sidebar() {
               </div>
             </div>
             <InboxStrip />
+            <LimitStrip />
             <OrchestrationSidebarGroups />
             <RaceSidebarGroups />
             <SessionCards />

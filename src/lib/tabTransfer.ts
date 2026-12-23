@@ -9,6 +9,9 @@ import { emit, listen } from '@tauri-apps/api/event';
 import { useTerminalStore } from '../store/terminalStore';
 import type { TerminalConfig } from '../store/terminalStore';
 import type { WindowGeometry } from './windowLayout';
+import { useUsageLimitStore } from '../store/usageLimitStore';
+import { getLastSubmissionAt, restoreTerminalSubmission } from './terminalActivity';
+import type { ScheduledResume } from './usageLimits';
 import { reportError } from './errorReporter';
 
 const TRANSFER_EVENT = 'ct://tab-transfer';
@@ -24,6 +27,8 @@ interface TransferPayload {
   sourceLabel: string;
   requestId: string;
   expiresAt: number;
+  /** Scheduled resumes of the moving tabs; each window has its own store. */
+  resumes?: Record<string, ScheduledResume>;
 }
 interface TransferDonePayload {
   ids: string[];
@@ -148,10 +153,16 @@ export async function requestTransfer(targetLabel: string, ids: string[], source
   let ack: Awaited<ReturnType<typeof waitForEvent<TransferDonePayload>>> | undefined;
   try {
     ack = await waitForEvent<TransferDonePayload>(TRANSFER_DONE_EVENT, p => p.requestId === requestId && p.byLabel === targetLabel);
-    await emit(TRANSFER_EVENT, { targetLabel, ids, sourceLabel, requestId, expiresAt: Date.now() + TRANSFER_TIMEOUT_MS } as TransferPayload);
+    // A resume the user has already overtaken stays behind and is dropped.
+    const { resumes: all } = useUsageLimitStore.getState();
+    const resumes = Object.fromEntries(ids
+      .filter(id => all[id] && all[id].submittedAt === getLastSubmissionAt(id))
+      .map(id => [id, all[id]]));
+    await emit(TRANSFER_EVENT, { targetLabel, ids, sourceLabel, requestId, expiresAt: Date.now() + TRANSFER_TIMEOUT_MS, resumes } as TransferPayload);
     const result = await ack.result;
     if (result.error) throw new Error(result.error);
     if (ids.some(id => !result.ids.includes(id))) throw new Error('Destination did not adopt all tabs');
+    ids.forEach(id => useUsageLimitStore.getState().cancel(id));
     useTerminalStore.getState().detachTerminals(ids);
   } catch (err) {
     // Roll back a destination that acknowledged just as the source timed out.
@@ -209,7 +220,7 @@ export function installTransferReceiver(
   track(cancellationReady);
   track(
     cancellationReady.then(() => cancelled ? () => {} : listen<TransferPayload>(TRANSFER_EVENT, async (event) => {
-      const { targetLabel, ids, sourceLabel, requestId, expiresAt } = event.payload;
+      const { targetLabel, ids, sourceLabel, requestId, expiresAt, resumes } = event.payload;
       if (targetLabel !== myLabel || sourceLabel === myLabel || cancelled) return;
       if (requests.has(requestId)) return;
       const record = remember(requestId);
@@ -223,6 +234,11 @@ export function installTransferReceiver(
         for (let i = 0; i < ids.length; i++) {
           adopt(byId.get(ids[i])!, logs[i] ?? undefined);
           adopted.push(ids[i]);
+          const resume = resumes?.[ids[i]];
+          if (resume) {
+            restoreTerminalSubmission(ids[i], resume.submittedAt);
+            useUsageLimitStore.getState().schedule(ids[i], resume);
+          }
         }
         await emit(TRANSFER_DONE_EVENT, { ids: adopted, byLabel: myLabel, requestId } as TransferDonePayload);
         await getCurrentWebviewWindow().setFocus().catch(() => {});

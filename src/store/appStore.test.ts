@@ -435,6 +435,8 @@ describe('appStore - persist partialize', () => {
     'showTabActivity',
     'contextMeterEnabled',
     'claudeContextWindow',
+    'usageLimitsEnabled',
+    'claudeQuotaEnabled',
     'compactTitleBar',
     'confirmCloseSession',
     'notificationSoundEnabled',

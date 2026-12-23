@@ -430,6 +430,9 @@ pub struct CreateTerminalRequest {
     /// Initial view mode for this terminal.
     #[serde(default)]
     pub view_mode: crate::terminal::ViewMode,
+    /// Opt-in: read Claude's live quota through its status line.
+    #[serde(default)]
+    pub claude_quota: bool,
 }
 
 fn default_record_session_log() -> bool {
@@ -611,6 +614,15 @@ pub async fn create_terminal(
             .filter(|_| state.otel_port != 0)
             .map(|orchestration_id| (orchestration_id, state.otel_port));
         let view_mode = request.view_mode;
+        // Resolved before the terminals lock: it reads files and may ask a shell.
+        let status_line = if request.claude_quota && request.agent == crate::config::AgentKind::Claude {
+            let (cwd, env) = (request.working_directory.clone(), request.env_vars.clone());
+            tokio::task::spawn_blocking(move || crate::status_line::setting_for(&cwd, &env))
+                .await
+                .unwrap_or(None)
+        } else {
+            None
+        };
         let mut config = {
             let mut terminals = state.terminals.lock().await;
             terminals.create_terminal(
@@ -634,6 +646,7 @@ pub async fn create_terminal(
                 // the cost-tracking toggle.
                 (state.otel_port != 0).then_some(state.otel_port),
                 planner,
+                status_line,
             )?
         };
         if view_mode != crate::terminal::ViewMode::Cli {
@@ -1073,6 +1086,43 @@ pub async fn get_context_usage(
         })
         .await
         .map_err(|e| format!("Context usage task failed: {}", e))
+    })
+    .await
+}
+
+/// Account usage limits and limit hits per terminal, from the agents' own
+/// transcripts. Terminals without a bound session or any limit data are omitted.
+#[command]
+pub async fn get_usage_limits(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+) -> Result<HashMap<String, crate::usage_limits::SessionLimits>, String> {
+    wrap_cmd("get_usage_limits", async move {
+        let (targets, live): (Vec<_>, Vec<String>) = {
+            let terminals = state.terminals.lock().await;
+            let targets = ids
+                .into_iter()
+                .filter_map(|id| {
+                    let config = &terminals.terminals.get(&id)?.config;
+                    let sid = config.claude_session_id.clone()?;
+                    Some((id, config.agent.clone(), sid, config.working_directory.clone()))
+                })
+                .collect();
+            (targets, terminals.terminals.keys().cloned().collect())
+        };
+        tokio::task::spawn_blocking(move || {
+            crate::usage_limits::retain(&live);
+            crate::status_line::retain(&live);
+            targets
+                .into_iter()
+                .filter_map(|(id, agent, sid, cwd)| {
+                    let limits = crate::usage_limits::limits_for_terminal(&id, &agent, &sid, &cwd)?;
+                    Some((id, limits))
+                })
+                .collect()
+        })
+        .await
+        .map_err(|e| format!("Usage limits task failed: {}", e))
     })
     .await
 }

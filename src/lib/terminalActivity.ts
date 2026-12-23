@@ -14,6 +14,11 @@ export function markTerminalSubmission(id: string): void {
   lastSubmissionAtByTerminal.set(id, Date.now());
 }
 
+/** Carry the submission time along when a tab moves to another window. */
+export function restoreTerminalSubmission(id: string, at: number | undefined): void {
+  if (at !== undefined) lastSubmissionAtByTerminal.set(id, at);
+}
+
 export function getLastSubmissionAt(id: string): number | undefined {
   return lastSubmissionAtByTerminal.get(id);
 }

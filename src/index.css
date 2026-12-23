@@ -1034,6 +1034,21 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 .inbox-reply:hover:not(:disabled) { background: var(--fill-active); }
 .inbox-reply:focus-visible { outline: 2px solid var(--attention-input); outline-offset: 1px; }
 
+/* Limit Guard: sessions stopped at a usage limit. Quieter than the inbox. */
+.limit-strip {
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 24%, transparent);
+}
+.limit-strip-title { color: rgb(var(--text-primary)); }
+.limit-action {
+  color: rgb(var(--text-primary));
+  background: var(--fill-hover);
+  box-shadow: inset 0 0 0 1px var(--seam-strong);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.limit-action:hover { background: var(--fill-active); }
+.limit-action:focus-visible { outline: 2px solid var(--warning); outline-offset: 1px; }
+
 .session-attention-outline {
   position: absolute;
   inset: 0;

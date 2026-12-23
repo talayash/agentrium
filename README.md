@@ -85,6 +85,23 @@ The status bar shows how many sessions need you, are working, and have a
 finished response you have not opened. Click **need you** to jump to the next
 waiting session.
 
+### Usage limits
+
+The status bar shows how much of your Codex quota is left and when it resets.
+Turn on **Settings > Appearance > Claude quota** to see your Claude quota too:
+Agentrium reads it from Claude's status line, then runs your own status line as
+usual. It applies to new sessions and needs a Claude subscription (and Git Bash
+on Windows). A status line set by a project is left alone.
+
+When a Codex or Claude session stops at a limit, it is listed under **At usage
+limit** with the reset time and a **Hand off** button. Codex sessions also offer
+**Resume at ...**, which sends "continue" once after the reset. Nothing is sent
+if the session is busy, has unsent text, was used in the meantime, or the reset
+was over an hour ago. Agentrium must stay open, and closing the session
+cancels the resume. Claude Code continues by itself
+after a reset, so it has no resume button. Quota is shown once per agent, so
+sessions signed in to different accounts share one reading.
+
 ## Send context to agents
 
 Nothing here types into a running agent. Context is staged in the prompt editor

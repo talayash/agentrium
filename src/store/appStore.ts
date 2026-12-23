@@ -169,6 +169,10 @@ interface AppState {
   contextMeterEnabled: boolean;
   /** Claude context window for the meter: 'auto' detects it, else a fixed size. */
   claudeContextWindow: ClaudeWindowSetting;
+  /** Account usage limits in the status bar, and the "At usage limit" list. Default on. */
+  usageLimitsEnabled: boolean;
+  /** Opt-in: read Claude's quota by wrapping its status line. New sessions only. */
+  claudeQuotaEnabled: boolean;
   compactTitleBar: boolean;
   notificationSoundEnabled: boolean;
   /** Repeat the attention sound every few seconds until the session is viewed. Off = one sound per alert. */
@@ -430,6 +434,8 @@ interface AppState {
   setShowStatusBar: (v: boolean) => void;
   setShowTabActivity: (v: boolean) => void;
   setContextMeterEnabled: (v: boolean) => void;
+  setUsageLimitsEnabled: (v: boolean) => void;
+  setClaudeQuotaEnabled: (v: boolean) => void;
   setClaudeContextWindow: (v: ClaudeWindowSetting) => void;
   setCompactTitleBar: (v: boolean) => void;
   setNotificationSoundEnabled: (enabled: boolean) => void;
@@ -702,6 +708,8 @@ export const useAppStore = create<AppState>()(
       showTabActivity: true,
       contextMeterEnabled: true,
       claudeContextWindow: 'auto',
+      usageLimitsEnabled: true,
+      claudeQuotaEnabled: false,
       compactTitleBar: false,
       notificationSoundEnabled: false,
       notificationSoundRepeat: false,
@@ -941,6 +949,8 @@ export const useAppStore = create<AppState>()(
       setShowStatusBar: (v) => set({ showStatusBar: v }),
       setShowTabActivity: (v) => set({ showTabActivity: v }),
       setContextMeterEnabled: (v) => set({ contextMeterEnabled: v }),
+      setUsageLimitsEnabled: (v) => set({ usageLimitsEnabled: v }),
+      setClaudeQuotaEnabled: (v) => set({ claudeQuotaEnabled: v }),
       setClaudeContextWindow: (v) => set({ claudeContextWindow: v }),
       setCompactTitleBar: (v) => set({ compactTitleBar: v }),
       setNotificationSoundEnabled: (enabled) => set({ notificationSoundEnabled: enabled }),
@@ -1561,6 +1571,8 @@ export const useAppStore = create<AppState>()(
         showTabActivity: state.showTabActivity,
         contextMeterEnabled: state.contextMeterEnabled,
         claudeContextWindow: state.claudeContextWindow,
+        usageLimitsEnabled: state.usageLimitsEnabled,
+        claudeQuotaEnabled: state.claudeQuotaEnabled,
         compactTitleBar: state.compactTitleBar,
         notificationSoundEnabled: state.notificationSoundEnabled,
         notificationSoundRepeat: state.notificationSoundRepeat,

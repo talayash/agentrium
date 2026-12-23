@@ -681,6 +681,8 @@ impl TerminalManager {
         // Orchestrate mode: (orchestration id, receiver port) when this
         // terminal is a planner. Claude terminals only.
         planner: Option<(String, u16)>,
+        // Opt-in quota relay (`status_line::setting_for`). Claude only.
+        status_line: Option<serde_json::Value>,
     ) -> Result<TerminalConfig, String> {
         let claude_args = split_flag_value_lines(claude_args);
         // Validate claude_args: reject any argument containing shell
@@ -774,11 +776,13 @@ impl TerminalManager {
         // Skipped when the user passes their own `--settings`, which a second
         // flag would replace. The guard revokes the token and deletes the
         // file if this spawn fails before the terminal is registered.
+        let mut status_relay_url = None;
         let hook_guard = question_hook_port_for(&spec.kind, &claude_args, question_hook_port)
-            .and_then(|port| crate::question_hook::prepare(&id, port))
-            .map(|(args, guard)| {
-                spawn_args.extend(args);
-                guard
+            .and_then(|port| crate::question_hook::prepare(&id, port, status_line))
+            .map(|hook| {
+                spawn_args.extend(hook.args);
+                status_relay_url = hook.relay_url;
+                hook.guard
             });
         // Planner: `--mcp-config=<private file>` plus the tools' pre-approval,
         // before the positional prompt (`orchestrator.rs` explains the `=`).
@@ -868,6 +872,10 @@ impl TerminalManager {
 
         // Set environment variables (blocked keys already filtered out)
         configure_agent_environment(&mut cmd, &spec, &safe_env_vars);
+
+        if let Some(url) = &status_relay_url {
+            cmd.env(crate::status_line::URL_ENV, url);
+        }
 
         // Bindings win over profile env vars with the same name.
         for (key, value) in &safe_secret_env {
@@ -1870,6 +1878,7 @@ mod tests {
                 None,
                 None,
                 false,
+                None,
                 None,
                 None,
             )

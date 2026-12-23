@@ -170,7 +170,7 @@ pub fn last_usage_in(text: &str, agent: &AgentKind) -> Option<ContextUsage> {
 
 /// The last `max` bytes of `path`, minus the leading partial line when the
 /// read starts mid-file.
-fn read_tail(path: &Path, max: u64) -> std::io::Result<String> {
+pub(crate) fn read_tail(path: &Path, max: u64) -> std::io::Result<String> {
     let mut file = std::fs::File::open(path)?;
     let len = file.metadata()?.len();
     let start = len.saturating_sub(max);

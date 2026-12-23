@@ -305,6 +305,17 @@ pub fn start(app: tauri::AppHandle) -> std::io::Result<(u16, Arc<Mutex<MetricsAg
                 continue;
             }
 
+            // Claude's live quota, posted by the opt-in status line relay.
+            if crate::status_line::is_route(request.url()) {
+                let status = if *request.method() == tiny_http::Method::Post {
+                    crate::status_line::serve(request.url(), &body)
+                } else {
+                    405
+                };
+                let _ = request.respond(tiny_http::Response::empty(status));
+                continue;
+            }
+
             let updates = parse_otlp_metrics(&body);
             {
                 let mut guard = match agg_thread.lock() {

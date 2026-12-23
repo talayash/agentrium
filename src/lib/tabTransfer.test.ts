@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDetachedWindow, installTransferReceiver, requestTransfer, routeTabDrop } from './tabTransfer';
 import type { TerminalConfig } from '../store/terminalStore';
+import { useUsageLimitStore } from '../store/usageLimitStore';
+import { clearTerminalActivity, getLastSubmissionAt } from './terminalActivity';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(), emit: vi.fn(), listen: vi.fn(), windows: vi.fn(),
@@ -64,6 +66,29 @@ describe('acknowledged tab transfers', () => {
     await pending;
     expect(mocks.detach).toHaveBeenCalledWith(['one']);
     expect(mocks.handlers.get(done)?.size).toBe(0);
+  });
+  it('takes a scheduled resume along, unless the user has used the session since', async () => {
+    const store = useUsageLimitStore.getState();
+    store.schedule('one', { resetsAt: 50, submittedAt: undefined });
+    store.schedule('used', { resetsAt: 50, submittedAt: 1 });
+    const pending = requestTransfer('target', ['one', 'used'], 'main');
+    await flush();
+    expect(request().resumes).toEqual({ one: { resetsAt: 50, submittedAt: undefined } });
+    await dispatch(done, { ids: ['one', 'used'], byLabel: 'target', requestId: request().requestId });
+    await pending;
+    expect(useUsageLimitStore.getState().resumes).toEqual({});
+
+    const uninstall = installTransferReceiver('target', vi.fn(), vi.fn());
+    await flush();
+    mocks.invoke.mockImplementation(async (cmd: string) => cmd === 'get_terminals' ? [config] : null);
+    const resume = { resetsAt: 50, submittedAt: 7 };
+    await dispatch(transfer, { ...payload(), requestId: 'r-resume', resumes: { one: resume } });
+    await flush();
+    expect(useUsageLimitStore.getState().resumes).toEqual({ one: resume });
+    expect(getLastSubmissionAt('one')).toBe(7);
+    useUsageLimitStore.getState().cancel('one');
+    clearTerminalActivity('one');
+    uninstall();
   });
   it('retains source tabs on timeout and ignores late acknowledgements', async () => {
     vi.useFakeTimers();
