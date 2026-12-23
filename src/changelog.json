@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.47.0",
+    "date": "2026-12-23",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Usage limits in the status bar",
+        "description": "See how much Codex quota is left and when it resets. Claude Code quota is optional: turn on \"Claude quota\" in Settings > Appearance."
+      },
+      {
+        "title": "Keep going after a usage limit",
+        "description": "Sessions that hit a limit are listed in the sidebar. Hand one off to another agent, or schedule a Codex session to resume when its limit resets."
+      },
+      {
+        "title": "Cleaner sidebar and toolbar",
+        "description": "Sidebar tabs and panel buttons are now plain words, and the project, session and branch sit on one line that adapts to narrow windows."
+      },
+      {
+        "title": "More reliable sign-in",
+        "description": "Starting a sign-in now makes sure the browser returns to the Agentrium app you started it from."
+      }
+    ]
+  },
+  {
     "version": "1.46.2",
     "date": "2026-12-21",
     "features": [
