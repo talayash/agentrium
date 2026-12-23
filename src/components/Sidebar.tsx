@@ -110,34 +110,27 @@ export function Sidebar() {
     <div className="h-full flex flex-col">
       {/* Navigator switcher + collapse control (the collapse affordance lives
           IN the sidebar - the titlebar logo is a brand mark, not a toggle). */}
-      <div className="flex gap-1 p-2 items-center">
-        {/* Same recessed track as the toolbar's view switch; glyphs are
-            neutral at rest and the active tab is tinted with its own hue
-            (`.sidebar-nav*` in index.css). */}
+      <div className="sidebar-nav-row flex items-center justify-between gap-1 pl-3.5 pr-1.5">
+        {/* Words on a line: the active one is underlined in its own hue on
+            the row's hairline (`.sidebar-nav*` in index.css). */}
         <div className="sidebar-nav flex-1 min-w-0" role="group" aria-label="Navigator">
-          {NAV.map(({ id, label, Icon, hue }) => {
-            const on = nav === id;
-            return (
-              <Tooltip key={id} label={label}>
-                <button
-                  onClick={() => setNav(id)}
-                  aria-pressed={on}
-                  aria-label={label}
-                  data-hue={hue}
-                  className="sidebar-nav-tab"
-                >
-                  <Icon size={15} strokeWidth={on ? 2 : 1.75} />
-                  <span className="sidebar-nav-label">{label}</span>
-                </button>
-              </Tooltip>
-            );
-          })}
+          {NAV.map(({ id, label, hue }) => (
+            <button
+              key={id}
+              onClick={() => setNav(id)}
+              aria-pressed={nav === id}
+              data-hue={hue}
+              className="sidebar-nav-tab"
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <Tooltip label="Collapse Sidebar">
           <button
             onClick={toggleSidebarCollapse}
             aria-label="Collapse Sidebar"
-            className="w-7 h-9 flex items-center justify-center rounded-lg text-text-tertiary hover:text-text-secondary hover:bg-fill-hover transition-colors flex-shrink-0"
+            className="w-7 h-7 flex items-center justify-center rounded-lg text-text-tertiary hover:text-text-secondary hover:bg-fill-hover transition-colors flex-shrink-0"
           >
             <ChevronsLeft size={14} strokeWidth={1.75} />
           </button>
@@ -149,12 +142,10 @@ export function Sidebar() {
         {nav === 'sessions' && (
           <>
             <div className="flex items-center gap-1.5 px-4 pt-2 pb-2 text-text-secondary text-[12px] font-semibold">
-              Sessions
-              {sessionCount > 0 && (
-                <span className="text-text-tertiary text-[12px] tabular-nums font-medium">
-                  {sessionCount}
-                </span>
-              )}
+              {/* The tab right above already says "Sessions". */}
+              <span className="tabular-nums font-medium">
+                {sessionCount > 0 ? `${sessionCount} open` : 'None open'}
+              </span>
               <div className="ml-auto flex gap-0.5 font-medium" role="radiogroup" aria-label="Session filter">
                 {(['all', 'tasks'] as const).map((f) => (
                   <button

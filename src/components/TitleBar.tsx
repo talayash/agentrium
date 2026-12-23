@@ -27,13 +27,22 @@ import { ThemeToggle } from './ui/ThemeToggle';
 import { ListRow } from './ui/ListRow';
 import { pickBreadcrumb } from '../lib/breadcrumb';
 import { SessionIdentity, SessionActions, useSessionHeaderVisible } from './titlebar/SessionHeader';
+import { useElementWidth } from '../hooks/useElementWidth';
+
+/** Below these toolbar widths the panel words fall back to icons. The row
+ *  carries far more while a session's identity is in it. */
+const COMPACT_BELOW_WITH_SESSION = 1100;
+const COMPACT_BELOW = 760;
+/** Tighter still, the project name goes too (its dot and tooltip stay), so the
+ *  session name keeps its room. */
+const DOT_ONLY_BELOW = 820;
 
 
 /**
  * Toolbar row: absolutely positioned over the solid `.toolbar-band` that
  * App.tsx paints at the top --h-toolbar of each content card, so the controls
- * sit on chrome, never over terminal output. Controls are flat
- * `.toolbar-group`s. The row itself is the window drag region; only its
+ * sit on chrome, never over terminal output. Everything hangs on one line:
+ * no boxes, and an open panel is underlined on the band's hairline. The row itself is the window drag region; only its
  * controls are no-drag.
  */
 export function TitleBar() {
@@ -74,11 +83,12 @@ export function TitleBar() {
   const branchMenuRef = useRef<HTMLDivElement>(null);
   // Session identity + actions live in this row (no second header strip).
   const showSession = useSessionHeaderVisible();
-  // The tab only pours into the content below when that content is the
-  // session's own surface. With the open-file strip under the band, or in
-  // grid/split mode (their own headers), it stays a free-standing capsule.
-  const hasFileStrip = useAppStore((s) => s.openFiles.length > 0);
-  const tabMerged = showSession && !hasFileStrip;
+  // Measured on the row, not the window: the sidebar resizes independently.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const toolbarWidth = useElementWidth(toolbarRef);
+  const compact =
+    toolbarWidth !== null && toolbarWidth < (showSession ? COMPACT_BELOW_WITH_SESSION : COMPACT_BELOW);
+  const projectAsDot = showSession && toolbarWidth !== null && toolbarWidth < DOT_ONLY_BELOW;
 
   const active = activeTerminalId ? terminals.get(activeTerminalId) : null;
   const gitInfo = activeTerminalId ? gitInfoCache.get(activeTerminalId) : null;
@@ -161,6 +171,7 @@ export function TitleBar() {
 
   return (
     <div
+      ref={toolbarRef}
       onMouseDown={(e) => {
         // Portal events bubble through the React tree even when their DOM
         // nodes are outside the title bar. Starting a native drag there
@@ -179,7 +190,7 @@ export function TitleBar() {
       data-toolbar
     >
       {/* Leading: window controls + brand only while the sidebar (their
-          normal home) is hidden, then the context capsule. */}
+          normal home) is hidden, then the project, session and branch. */}
       <div className="flex items-center self-stretch gap-2 min-w-0">
         {!sidebarOpen && isMac && <span className="pl-2"><TrafficLights /></span>}
         {!sidebarOpen && (
@@ -189,16 +200,15 @@ export function TitleBar() {
           </span>
         )}
 
-        {/* Session tab: everything about the active session sits on a tab cut
-            from the content surface and merges into the terminal below it,
-            so it reads as part of the session, while the app controls on the
-            right stay on the chrome band (`.session-tab` in index.css). */}
-        <div className="session-tab" data-merged={tabMerged}>
-        <div className="toolbar-group h-8 pr-0.5 min-w-0">
+        <div className="flex items-center min-w-0">
+        <div className="flex items-center h-8 min-w-0">
         {/* Project breadcrumb - static status display, not a control (user
             decision: no click target, no chevron). */}
         <Tooltip label={active?.config.working_directory || 'No active session'}>
-        <div className="flex items-center gap-1.5 h-7 pl-2.5 pr-2 max-w-[360px] min-w-0 flex-shrink cursor-default select-none">
+        <div className={`flex items-center gap-1.5 h-7 pl-2 pr-2 max-w-[360px] cursor-default select-none ${
+          // The session name outranks the project name when space runs out.
+          projectAsDot ? 'flex-shrink-0' : showSession ? 'min-w-[72px] flex-shrink-[100]' : 'min-w-0 flex-shrink'
+        }`}>
           <span className={`w-1.5 h-1.5 rounded-full ${statusDot} flex-shrink-0`} />
           {/* The parent segment is dropped while the session identity follows
               (full path stays in the tooltip) to keep the merged row short. */}
@@ -210,9 +220,11 @@ export function TitleBar() {
               <span className="text-text-tertiary/60 text-[11px]">/</span>
             </>
           )}
-          <span className="text-text-primary text-[12px] font-medium truncate">
-            {breadcrumb.project}
-          </span>
+          {!projectAsDot && (
+            <span className={`text-[12.5px] truncate ${showSession ? 'text-text-secondary' : 'text-text-primary font-semibold'}`}>
+              {breadcrumb.project}
+            </span>
+          )}
         </div>
         </Tooltip>
 
@@ -221,19 +233,24 @@ export function TitleBar() {
         {/* Branch switcher */}
         {gitInfo?.is_git_repo && gitInfo.current_branch && (
           <>
-            <span className="w-px h-4 bg-seam mx-0.5" />
-            <div className="relative no-drag" ref={branchMenuRef}>
-              <Tooltip label="Switch branch" disabled={branchMenuOpen}>
+            <div className="relative no-drag flex-shrink-0" ref={branchMenuRef}>
+              <Tooltip label={compact ? `Switch branch (${gitInfo.current_branch})` : 'Switch branch'} disabled={branchMenuOpen}>
               <button
                 onClick={() => (branchMenuOpen ? setBranchMenuOpen(false) : openBranchMenu())}
-                className={`flex items-center gap-1.5 h-7 px-2 rounded-full transition-colors ${
-                  branchMenuOpen ? 'bg-fill-active' : 'hover:bg-fill-hover'
+                aria-label={`Switch branch, current: ${gitInfo.current_branch}`}
+                aria-expanded={branchMenuOpen}
+                className={`flex items-center gap-1.5 h-7 px-2 rounded-md transition-colors ${
+                  branchMenuOpen
+                    ? 'bg-fill-active text-text-primary'
+                    : 'text-text-secondary hover:bg-fill-hover hover:text-text-primary'
                 }`}
               >
-                <GitBranch size={12} strokeWidth={1.75} className="text-text-secondary" />
-                <span className="text-text-primary text-[12px] font-mono truncate max-w-[140px]">
-                  {gitInfo.current_branch}
-                </span>
+                <GitBranch size={12} strokeWidth={1.75} />
+                {!(compact && showSession) && (
+                  <span className="text-[12px] font-mono truncate max-w-[140px]">
+                    {gitInfo.current_branch}
+                  </span>
+                )}
                 <ChevronDown size={11} strokeWidth={2} className="text-text-tertiary" />
               </button>
               </Tooltip>
@@ -330,51 +347,59 @@ export function TitleBar() {
 
         {/* Only shows when another session is blocked on the user. App-level,
             so it sits on the chrome next to the tab, not inside it. */}
-        <WaitingPill />
+        <WaitingPill compact={compact} />
       </div>
 
-      {/* Trailing: app tools capsule, caption buttons. */}
-      <div className="flex items-center gap-1.5 no-drag flex-shrink-0">
+      {/* Trailing: panels, app tools, caption buttons. Carries its own band so
+          no word is cut by the gap between the content card and an open
+          Inspector, which this group can straddle. */}
+      <div className="toolbar-band flex items-center gap-1.5 h-full pl-2 no-drag flex-shrink-0">
         <UpdatePill />
 
+        {/* Independent on/off panels: an open one is underlined on the band's
+            hairline (`.toolbar-toggle` in index.css). Words while there is
+            room, icons when the row is tight. ONE inspector toggle - the
+            Changes/Agents/Commands switcher lives inside the Inspector
+            itself. Reopens on the Changes tab. */}
+        <div
+          className={`flex items-center h-[var(--h-toolbar)] ${compact ? 'gap-1 mr-1' : 'gap-4 mr-2'}`}
+          role="group"
+          aria-label="Panels"
+        >
+          <Tooltip label={browserOpen ? 'Close browser' : 'Open browser'}>
+            <button
+              onClick={toggleBrowser}
+              aria-label={browserOpen ? 'Close browser' : 'Open browser'}
+              aria-pressed={browserOpen}
+              className="toolbar-toggle"
+            >
+              {compact ? <Globe size={15} strokeWidth={1.75} /> : <span className="toolbar-toggle-label">Browser</span>}
+            </button>
+          </Tooltip>
+          <Tooltip label={gridCount > 0 ? `Toggle Grid View (${gridCount} in grid)` : 'Toggle Grid View'} shortcut="Ctrl+G">
+            <button
+              onClick={toggleGridMode}
+              aria-label="Toggle Grid View"
+              aria-pressed={gridMode}
+              className="toolbar-toggle"
+            >
+              {compact ? <LayoutGrid size={15} strokeWidth={1.75} /> : <span className="toolbar-toggle-label">Grid</span>}
+              {gridCount > 0 && <span className="toolbar-toggle-count">{gridCount}</span>}
+            </button>
+          </Tooltip>
+          <Tooltip label={inspectorOpen ? 'Close Inspector' : 'Open Inspector'}>
+            <button
+              onClick={toggleInspector}
+              aria-label={inspectorOpen ? 'Close Inspector' : 'Open Inspector'}
+              aria-pressed={inspectorOpen}
+              className="toolbar-toggle"
+            >
+              {compact ? <PanelRight size={15} strokeWidth={1.75} /> : <span className="toolbar-toggle-label">Inspector</span>}
+            </button>
+          </Tooltip>
+        </div>
+
         <div className="toolbar-group h-8 px-0.5">
-          {/* Panel toggles share the view switch's recessed track; an open
-              panel gets the same raised thumb (`.toolbar-track` in index.css).
-              ONE inspector toggle - the Changes/Agents/Commands switcher
-              lives inside the Inspector itself. Reopens on the Changes tab. */}
-          <div className="toolbar-track no-drag h-[26px] mx-0.5" role="group" aria-label="Panels">
-            <Tooltip label={browserOpen ? 'Close browser' : 'Open browser'}>
-              <button
-                onClick={toggleBrowser}
-                aria-label={browserOpen ? 'Close browser' : 'Open browser'}
-                aria-pressed={browserOpen}
-                className="toolbar-toggle"
-              >
-                <Globe size={14} strokeWidth={1.75} />
-              </button>
-            </Tooltip>
-            <Tooltip label={gridCount > 0 ? `Toggle Grid View (${gridCount} in grid)` : 'Toggle Grid View'} shortcut="Ctrl+G">
-              <button
-                onClick={toggleGridMode}
-                aria-label="Toggle Grid View"
-                aria-pressed={gridMode}
-                className="toolbar-toggle"
-              >
-                <LayoutGrid size={14} strokeWidth={1.75} />
-                {gridCount > 0 && <span className="toolbar-toggle-count">{gridCount}</span>}
-              </button>
-            </Tooltip>
-            <Tooltip label={inspectorOpen ? 'Close Inspector' : 'Open Inspector'}>
-              <button
-                onClick={toggleInspector}
-                aria-label={inspectorOpen ? 'Close Inspector' : 'Open Inspector'}
-                aria-pressed={inspectorOpen}
-                className="toolbar-toggle"
-              >
-                <PanelRight size={14} strokeWidth={1.75} />
-              </button>
-            </Tooltip>
-          </div>
           <ThemeToggle />
           <SyncStatusChip />
           <HeaderAuth />

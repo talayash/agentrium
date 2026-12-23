@@ -535,53 +535,6 @@ button.bg-accent-primary.text-white:disabled { box-shadow: var(--key-shine), ins
 @media (prefers-reduced-motion: reduce) {
   .context-meter-crit { animation: none; }
 }
-/* Session tab (TitleBar.tsx): the active session's breadcrumb, branch and
-   controls sit on a tab painted in the content surface colour. It rises from
-   the bottom of the band, covers the band's hairline, and inverted corners
-   pour it into the terminal below, like a browser tab. App controls stay on
-   the chrome band. The left inverted corner needs ~10px of card to its left,
-   hence the margin. data-merged="false" (file strip below, grid, split)
-   turns it into a free-standing capsule, since the content under the band
-   is then not the session's surface. */
-.session-tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  align-self: flex-end;
-  min-width: 0;
-  height: calc(var(--h-toolbar) - 6px);
-  margin-left: 6px;
-  padding: 0 6px 0 2px;
-  background-color: var(--elevation-0);
-  border-radius: 10px 10px 0 0;
-  box-shadow: inset 1px 1px 0 var(--seam-strong), inset -1px 0 0 var(--seam-strong);
-}
-.session-tab::before,
-.session-tab::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 10px;
-  height: 10px;
-  pointer-events: none;
-}
-.session-tab::before {
-  left: -10px;
-  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--elevation-0) 10px);
-}
-.session-tab::after {
-  right: -10px;
-  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--elevation-0) 10px);
-}
-.session-tab[data-merged="false"] {
-  align-self: center;
-  height: 36px;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px var(--seam-strong);
-}
-.session-tab[data-merged="false"]::before,
-.session-tab[data-merged="false"]::after { display: none; }
-
 /* Flat control group inside the band (no glass, no rim). */
 .toolbar-group {
   display: inline-flex;
@@ -1140,28 +1093,21 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
   .session-busy-dot { animation: none; outline: 2px solid currentColor; outline-offset: 2px; }
 }
 
-/* View mode switch (ViewModeSwitch.tsx): segmented control with a raised
-   neutral thumb that slides under the active mode. The accent marks only the
-   active glyph, so the group stays quiet in the toolbar. The thumb's left and
-   width are set inline from the checked segment's measured box. The global
-   reduce-motion rule removes the slide. */
-.view-switch,
-.toolbar-track {
+/* View mode switch (ViewModeSwitch.tsx): icons on the toolbar line with a
+   quiet tile that slides under the active mode. No track around them. The
+   thumb's left and width are set inline from the checked segment's measured
+   box. The global reduce-motion rule removes the slide. */
+.view-switch {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 2px;
-  border-radius: 9px;
-  background-color: var(--elevation-0);
-  box-shadow: inset 0 0 0 1px var(--seam-strong);
 }
 .view-switch-thumb {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: 0;
+  bottom: 0;
   border-radius: 7px;
-  background-color: var(--elevation-4);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.28), inset 0 0 0 1px var(--seam-strong);
+  background-color: var(--fill-active);
   pointer-events: none;
   opacity: 0;
 }
@@ -1188,15 +1134,13 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 .view-switch-seg[aria-disabled="true"]:hover { color: rgb(var(--text-secondary) / 0.72); }
 .view-switch-seg:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
-/* Sidebar navigator (Sessions / Files / History in Sidebar.tsx): the toolbar's
-   recessed track. Glyphs are neutral at rest so three saturated hues never
-   compete in the track; hover reveals a tab's hue and the active tab gets a
-   tile tinted with it plus a hue rim, so the colour marks WHERE you are.
-   The three hues share one lightness/chroma band (mint, honey, lilac) so no
-   one of them shouts. Labels drop when the track is too narrow for them
-   (container query on the track, since the sidebar is resizable down to
-   200px independent of the window). Files uses honey, not --accent-warm,
-   which stays ambient-only. */
+/* Sidebar navigator (Sessions / Files / History in Sidebar.tsx): plain words
+   on a hairline, the active one underlined in its own hue, so the colour
+   marks WHERE you are. The three hues share one lightness/chroma band (mint,
+   honey, lilac) so no one of them shouts. The words fit down to the sidebar's
+   200px minimum; the gap tightens first (container query on the track, since
+   the sidebar resizes independently of the window). Files uses honey, not
+   --accent-warm, which stays ambient-only. */
 :root {
   --nav-sessions: #5eead4;
   --nav-files: #f5c35b;
@@ -1210,54 +1154,40 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
 [data-hue="sessions"] { --hue: var(--nav-sessions); }
 [data-hue="files"] { --hue: var(--nav-files); }
 [data-hue="history"] { --hue: var(--nav-history); }
+.sidebar-nav-row { box-shadow: inset 0 -1px 0 var(--seam-strong); }
 .sidebar-nav {
   container-type: inline-size;
   display: flex;
-  align-items: center;
-  gap: 1px;
-  height: 36px;
-  padding: 2px;
-  border-radius: 10px;
-  background-color: var(--elevation-0);
-  box-shadow: inset 0 0 0 1px var(--seam-strong);
+  height: 38px;
 }
 .sidebar-nav-tab {
-  flex: 1;
   min-width: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 8px;
-  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 16px;
+  border-block: 2px solid transparent;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 1;
-  color: rgb(var(--text-secondary) / 0.72);
-  transition: color 150ms, background-color 150ms, box-shadow 150ms;
+  color: rgb(var(--text-secondary));
+  transition: color 150ms, border-color 150ms;
 }
-.sidebar-nav-tab > svg,
+.sidebar-nav-tab:last-child { margin-right: 0; }
+.sidebar-nav-tab:hover { color: rgb(var(--text-primary)); }
+.sidebar-nav-tab[aria-pressed="true"] {
+  color: rgb(var(--text-primary));
+  font-weight: 600;
+  border-bottom-color: var(--hue);
+}
 .sidebar-nav-rail > svg {
   color: rgb(var(--text-tertiary));
   transition: color 150ms;
 }
-.sidebar-nav-tab:hover {
-  color: rgb(var(--text-secondary));
-  background-color: var(--fill-hover);
-}
-.sidebar-nav-tab:hover > svg,
 .sidebar-nav-rail:hover > svg { color: var(--hue); }
-.sidebar-nav-tab[aria-pressed="true"] {
-  color: rgb(var(--text-primary));
-  background-color: color-mix(in srgb, var(--hue) 14%, var(--elevation-3));
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), inset 0 0 0 1px color-mix(in srgb, var(--hue) 45%, transparent);
-}
-.sidebar-nav-tab[aria-pressed="true"] > svg { color: var(--hue); }
-.sidebar-nav-tab:focus-visible,
+.sidebar-nav-tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .sidebar-nav-rail:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
-.sidebar-nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 230px) {
-  .sidebar-nav-label { display: none; }
+@container (max-width: 170px) {
+  .sidebar-nav-tab { margin-right: 10px; }
 }
 /* Sidebar footer (Sidebar.tsx): the sidebar resizes from 200 to 480 px, so the
    split button sheds words instead of wrapping. Widths are the footer's own. */
@@ -1388,46 +1318,37 @@ h2, h3 { letter-spacing: var(--track-title); line-height: 1.3; }
   background-color: color-mix(in srgb, var(--tone) 20%, transparent);
 }
 
-/* Panel toggles (Browser / Grid / Inspector in TitleBar.tsx). Same track as
-   the view switch, but independent on/off buttons: each open panel gets its
-   own raised thumb instead of one sliding thumb. Icon-only to keep the
-   toolbar's room for the session title; names live in aria-label + tooltip. */
+/* Panel toggles (Browser / Grid / Inspector in TitleBar.tsx): independent
+   on/off words on the toolbar line. An open panel is underlined on the band's
+   hairline in the accent. TitleBar swaps the words for icons when its row is
+   narrow; names always live in aria-label + tooltip. */
 .toolbar-toggle {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 22px;
+  gap: 5px;
+  height: 100%;
   min-width: 26px;
-  padding: 0 6px;
-  border-radius: 7px;
-  font-size: 11px;
+  border-block: 2px solid transparent;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1;
-  color: rgb(var(--text-secondary) / 0.72);
-  transition: color 150ms, background-color 150ms, box-shadow 150ms;
-}
-.toolbar-toggle:hover {
   color: rgb(var(--text-secondary));
-  background-color: var(--fill-hover);
+  transition: color 150ms, border-color 150ms;
 }
+.toolbar-toggle:hover { color: rgb(var(--text-primary)); }
 .toolbar-toggle[aria-pressed="true"] {
   color: rgb(var(--text-primary));
-  background-color: var(--elevation-4);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.28), inset 0 0 0 1px var(--seam-strong);
-}
-.toolbar-toggle[aria-pressed="true"] > svg { color: var(--accent-primary); }
-.toolbar-toggle:active { transform: scale(0.97); }
-.toolbar-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
-.toolbar-toggle-count {
-  min-width: 14px;
-  padding: 2px 4px;
-  border-radius: 5px;
-  font-size: 9.5px;
   font-weight: 600;
-  text-align: center;
-  color: var(--accent-primary);
-  background-color: color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  border-bottom-color: var(--accent-primary);
+}
+.toolbar-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+/* Mixed toward the text colour so the small digit clears AA on the band for
+   any user accent, in both themes. */
+.toolbar-toggle-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--accent-primary) 65%, rgb(var(--text-primary)));
 }
 
 /* Icon tones: one hue per KIND of action (never a status - success/warning/
