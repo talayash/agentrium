@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useAppStore } from '../store/appStore';
 import { ProgressStripe } from './ui/ProgressStripe';
 import { ContactModal } from './ContactModal';
+import { LimitStatus } from './LimitStatus';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { toast } from '../store/toastStore';
 import { useInboxSummary } from '../hooks/useInboxSummary';
@@ -50,6 +51,7 @@ export function StatusBar() {
       )}
       <div className="h-[var(--h-status)] flex items-center justify-end gap-1 px-2 material-chrome border-t border-seam-strong text-[11px] select-none">
         <InboxCounts />
+        <LimitStatus />
         <button
           type="button"
           onClick={() => {

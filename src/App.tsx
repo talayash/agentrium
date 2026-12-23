@@ -75,6 +75,7 @@ import { getSyncEnabled, subscribeToSyncEvents } from './lib/sync';
 import { useSyncStore } from './store/syncStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useContextUsagePoller } from './hooks/useContextUsagePoller';
+import { useUsageLimits } from './hooks/useUsageLimits';
 import { usePreventWebviewReload } from './hooks/usePreventWebviewReload';
 import { InputContextMenu } from './components/InputContextMenu';
 import { useNotification } from './hooks/useNotification';
@@ -206,6 +207,7 @@ function App() {
 
   useKeyboardShortcuts();
   useContextUsagePoller();
+  useUsageLimits();
   usePreventWebviewReload();
   useSessionStateDetection();
   useAttentionInbox();

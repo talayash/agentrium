@@ -1077,6 +1077,42 @@ pub async fn get_context_usage(
     .await
 }
 
+/// Account usage limits and limit hits per terminal, from the agents' own
+/// transcripts. Terminals without a bound session or any limit data are omitted.
+#[command]
+pub async fn get_usage_limits(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+) -> Result<HashMap<String, crate::usage_limits::SessionLimits>, String> {
+    wrap_cmd("get_usage_limits", async move {
+        let (targets, live): (Vec<_>, Vec<String>) = {
+            let terminals = state.terminals.lock().await;
+            let targets = ids
+                .into_iter()
+                .filter_map(|id| {
+                    let config = &terminals.terminals.get(&id)?.config;
+                    let sid = config.claude_session_id.clone()?;
+                    Some((id, config.agent.clone(), sid, config.working_directory.clone()))
+                })
+                .collect();
+            (targets, terminals.terminals.keys().cloned().collect())
+        };
+        tokio::task::spawn_blocking(move || {
+            crate::usage_limits::retain(&live);
+            targets
+                .into_iter()
+                .filter_map(|(id, agent, sid, cwd)| {
+                    let limits = crate::usage_limits::limits_for_terminal(&id, &agent, &sid, &cwd)?;
+                    Some((id, limits))
+                })
+                .collect()
+        })
+        .await
+        .map_err(|e| format!("Usage limits task failed: {}", e))
+    })
+    .await
+}
+
 #[command]
 pub async fn save_profile(
     state: State<'_, AppState>,

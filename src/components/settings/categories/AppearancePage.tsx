@@ -13,6 +13,7 @@ registerSetting({ category: cat, id: 'status-bar',    label: 'Status bar',     k
 registerSetting({ category: cat, id: 'tab-activity',  label: 'Tab activity',   keywords: ['minimal', 'indicator', 'dot', 'busy', 'hide'] });
 registerSetting({ category: cat, id: 'compact-titlebar', label: 'Compact title bar', keywords: ['minimal', 'brand', 'chrome', 'hide'] });
 registerSetting({ category: cat, id: 'context-meter', label: 'Context window meter', keywords: ['context', 'tokens', 'compact', 'usage'] });
+registerSetting({ category: cat, id: 'usage-limits', label: 'Usage limits', keywords: ['quota', 'limit', 'reset', 'resume', 'codex', 'claude', 'weekly', '5-hour'] });
 registerSetting({ category: cat, id: 'claude-context-window', label: 'Claude context window', keywords: ['context', '1m', '200k', 'tokens', 'window size'] });
 
 // Apple system palette: blue, green, purple, orange, red.
@@ -30,6 +31,8 @@ export default function AppearancePage() {
   const contextMeterEnabled = useAppStore((s) => s.contextMeterEnabled);
   const setContextMeterEnabled = useAppStore((s) => s.setContextMeterEnabled);
   const claudeContextWindow = useAppStore((s) => s.claudeContextWindow);
+  const usageLimitsEnabled = useAppStore((s) => s.usageLimitsEnabled);
+  const setUsageLimitsEnabled = useAppStore((s) => s.setUsageLimitsEnabled);
   const setClaudeContextWindow = useAppStore((s) => s.setClaudeContextWindow);
   const compactTitleBar = useAppStore((s) => s.compactTitleBar);
   const {
@@ -145,6 +148,9 @@ export default function AppearancePage() {
             />
           </SettingRow>
         )}
+        <SettingRow label="Usage limits" description="Show how much of your Codex quota is left in the status bar, and list Codex and Claude sessions that stopped at a limit.">
+          <Toggle value={usageLimitsEnabled} onChange={setUsageLimitsEnabled} label="Usage limits" />
+        </SettingRow>
         <SettingRow label="Compact title bar" description="Hide the centered product name to free up the drag area.">
           <Toggle value={compactTitleBar} onChange={setCompactTitleBar} label="Compact title bar" />
         </SettingRow>

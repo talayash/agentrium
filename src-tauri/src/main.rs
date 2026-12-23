@@ -34,6 +34,7 @@ mod browser;
 mod insight_parse;
 mod insight;
 mod context_usage;
+mod usage_limits;
 mod question_hook;
 mod orchestrator;
 
@@ -225,6 +226,7 @@ fn main() {
             commands::insight_start,
             commands::insight_stop,
             commands::get_context_usage,
+            commands::get_usage_limits,
             commands::save_profile,
             commands::get_profiles,
             commands::delete_profile,
