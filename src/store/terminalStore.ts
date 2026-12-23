@@ -417,6 +417,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
           initial_prompt: options?.initialPrompt ?? null,
           fork: !!options?.fork,
           view_mode: viewMode,
+          claude_quota: useAppStore.getState().claudeQuotaEnabled,
         },
       });
       // Parse model, effort, worktree from claude_args

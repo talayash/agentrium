@@ -33,6 +33,8 @@ export default function AppearancePage() {
   const claudeContextWindow = useAppStore((s) => s.claudeContextWindow);
   const usageLimitsEnabled = useAppStore((s) => s.usageLimitsEnabled);
   const setUsageLimitsEnabled = useAppStore((s) => s.setUsageLimitsEnabled);
+  const claudeQuotaEnabled = useAppStore((s) => s.claudeQuotaEnabled);
+  const setClaudeQuotaEnabled = useAppStore((s) => s.setClaudeQuotaEnabled);
   const setClaudeContextWindow = useAppStore((s) => s.setClaudeContextWindow);
   const compactTitleBar = useAppStore((s) => s.compactTitleBar);
   const {
@@ -151,6 +153,14 @@ export default function AppearancePage() {
         <SettingRow label="Usage limits" description="Show how much of your Codex quota is left in the status bar, and list Codex and Claude sessions that stopped at a limit.">
           <Toggle value={usageLimitsEnabled} onChange={setUsageLimitsEnabled} label="Usage limits" />
         </SettingRow>
+        {usageLimitsEnabled && (
+          <SettingRow
+            label="Claude quota"
+            description="Also show how much of your Claude quota is left. Agentrium reads it from Claude's status line and then runs your own status line as usual. Applies to new sessions. Needs a Claude subscription, and Git Bash on Windows."
+          >
+            <Toggle value={claudeQuotaEnabled} onChange={setClaudeQuotaEnabled} label="Claude quota" />
+          </SettingRow>
+        )}
         <SettingRow label="Compact title bar" description="Hide the centered product name to free up the drag area.">
           <Toggle value={compactTitleBar} onChange={setCompactTitleBar} label="Compact title bar" />
         </SettingRow>

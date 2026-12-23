@@ -430,6 +430,9 @@ pub struct CreateTerminalRequest {
     /// Initial view mode for this terminal.
     #[serde(default)]
     pub view_mode: crate::terminal::ViewMode,
+    /// Opt-in: read Claude's live quota through its status line.
+    #[serde(default)]
+    pub claude_quota: bool,
 }
 
 fn default_record_session_log() -> bool {
@@ -634,6 +637,7 @@ pub async fn create_terminal(
                 // the cost-tracking toggle.
                 (state.otel_port != 0).then_some(state.otel_port),
                 planner,
+                request.claude_quota,
             )?
         };
         if view_mode != crate::terminal::ViewMode::Cli {
@@ -1099,6 +1103,7 @@ pub async fn get_usage_limits(
         };
         tokio::task::spawn_blocking(move || {
             crate::usage_limits::retain(&live);
+            crate::status_line::retain(&live);
             targets
                 .into_iter()
                 .filter_map(|(id, agent, sid, cwd)| {

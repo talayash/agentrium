@@ -202,9 +202,19 @@ fn cache() -> MutexGuard<'static, HashMap<String, Entry>> {
     CACHE.get_or_init(Default::default).lock().unwrap_or_else(|p| p.into_inner())
 }
 
-/// Limits for one terminal; re-read only when its transcript changed.
-/// Blocking: call from `spawn_blocking`.
+/// Limits for one terminal: its transcript plus, for Claude, the quota its
+/// status line reported. Blocking: call from `spawn_blocking`.
 pub fn limits_for_terminal(id: &str, agent: &AgentKind, session_id: &str, cwd: &str) -> Option<SessionLimits> {
+    let limits = transcript_limits(id, agent, session_id, cwd);
+    let Some((at, windows)) = crate::status_line::reading_for(id) else { return limits };
+    let hit = limits.as_ref().and_then(|l| l.hit.clone());
+    // A hit keeps its own time, so newer quota elsewhere can still clear it.
+    let at = limits.filter(|l| l.hit.is_some()).map_or(at, |l| l.at);
+    Some(SessionLimits { at, windows, hit })
+}
+
+/// Re-read only when the transcript changed.
+fn transcript_limits(id: &str, agent: &AgentKind, session_id: &str, cwd: &str) -> Option<SessionLimits> {
     if !matches!(agent, AgentKind::Codex | AgentKind::Claude) {
         return None;
     }
