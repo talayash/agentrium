@@ -77,3 +77,12 @@ it('closes the New Session menu on Escape', () => {
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('menu')).toBeNull();
 });
+
+it('names the navigators in words and marks the active one', () => {
+  useAppStore.setState({ sidebarCollapsed: false });
+  render(<Sidebar />);
+  const tabs = Array.from(screen.getByRole('group', { name: 'Navigator' }).querySelectorAll('button'));
+  expect(tabs.map((t) => t.textContent)).toEqual(['Sessions', 'Files', 'History']);
+  fireEvent.click(tabs[1]);
+  expect(tabs.map((t) => t.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+});

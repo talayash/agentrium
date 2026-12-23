@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@tauri-apps/api/window', () => ({
@@ -37,13 +37,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('title bar grid toggle', () => {
-  it('sits between Browser and Inspector in the labelled panels track', () => {
+  it('sits between Browser and Inspector in the labelled panels group', () => {
     render(<TitleBar />);
     const track = screen.getByRole('group', { name: 'Panels' });
     const buttons = Array.from(track.querySelectorAll('button'));
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Open browser', 'Toggle Grid View', 'Open Inspector']);
-    // Icon-only: the name lives in aria-label (and the tooltip), not in visible text.
-    expect(buttons.map((b) => b.querySelector('.toolbar-toggle-label'))).toEqual([null, null, null]);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Browser', 'Grid', 'Inspector']);
   });
 
   it('reflects and toggles grid mode', () => {
@@ -62,9 +61,16 @@ describe('title bar grid toggle', () => {
     expect(gridButton().querySelector('.toolbar-toggle-count')?.textContent).toBe('2');
   });
 
-  it('keeps the session tab free-standing when no session surface is below it', () => {
-    const { container } = render(<TitleBar />);
-    expect(container.querySelector('.session-tab')?.getAttribute('data-merged')).toBe('false');
+  it('swaps the words for icons when the toolbar is narrow, keeping the names and count', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
+    onTestFinished(() => { width.mockRestore(); vi.unstubAllGlobals(); });
+    useAppStore.setState({ gridTerminalIds: ['a', 'b'] });
+    render(<TitleBar />);
+    const buttons = Array.from(screen.getByRole('group', { name: 'Panels' }).querySelectorAll('button'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['', '2', '']);
+    expect(buttons.every((b) => b.querySelector('svg'))).toBe(true);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Open browser', 'Toggle Grid View', 'Open Inspector']);
   });
 
   it('shows no count chip when the grid is empty', () => {

@@ -10,7 +10,7 @@ import { Tooltip } from '../ui/Tooltip';
  * oldest waiting session. (Replaces the old SessionWidget dropdown, whose
  * switcher duplicated the sidebar's SessionCards.)
  */
-export function WaitingPill() {
+export function WaitingPill({ compact = false }: { compact?: boolean }) {
   const terminals = useTerminalStore((s) => s.terminals);
   const activeTerminalId = useTerminalStore((s) => s.activeTerminalId);
   const terminalStates = useTerminalStore((s) => s.terminalStates);
@@ -38,10 +38,10 @@ export function WaitingPill() {
       <button
         onClick={() => setActiveTerminal(first.id)}
         aria-label={`${waiting.length} session${waiting.length === 1 ? '' : 's'} waiting for input`}
-        className="no-drag flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-medium text-[color:var(--attention-input)] bg-[color-mix(in_srgb,var(--attention-input)_14%,transparent)] hover:bg-[color-mix(in_srgb,var(--attention-input)_22%,transparent)] transition-colors"
+        className="no-drag flex-shrink-0 whitespace-nowrap flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-medium text-[color:var(--attention-input)] bg-[color-mix(in_srgb,var(--attention-input)_14%,transparent)] hover:bg-[color-mix(in_srgb,var(--attention-input)_22%,transparent)] transition-colors"
       >
         <StateDot state="waiting" size={6} />
-        {waiting.length} waiting
+        {compact ? waiting.length : `${waiting.length} waiting`}
       </button>
     </Tooltip>
   );

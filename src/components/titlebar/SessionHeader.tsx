@@ -8,7 +8,7 @@ import { closeWithConfirm } from '../../lib/closeConfirm';
 import { useNowTick } from '../../hooks/useNowTick';
 import { getLastOutputAt } from '../../lib/terminalActivity';
 import { specFor } from '../../lib/agents';
-import { getAnyModelBadgeClasses, getModelBadgeLabel } from '../../lib/agentModels';
+import { getModelBadgeLabel } from '../../lib/agentModels';
 import type { SessionState } from '../../lib/terminalState';
 import { StateDot } from '../StateDot';
 import { BrandIcon } from '../BrandIcon';
@@ -82,7 +82,7 @@ export function SessionIdentity() {
           <BrandIcon kind={config.agent} size={14} />
         </span>
       </Tooltip>
-      <span className="text-[12px] font-medium text-text-primary max-w-[180px] truncate">{name}</span>
+      <span className="text-[12.5px] font-semibold text-text-primary min-w-0 max-w-[180px] truncate">{name}</span>
       {title && title !== name && (
         <span className="hidden xl:inline text-[12px] text-text-secondary max-w-[220px] truncate" title={title}>
           · {title}
@@ -100,13 +100,13 @@ export function SessionIdentity() {
       )}
       <PrChip terminalId={config.id} />
       {inst.model && (
-        <span className={`hidden lg:flex text-[9px] px-1.5 h-[16px] items-center rounded-md font-medium flex-shrink-0 ${getAnyModelBadgeClasses(inst.model)}`}>
+        <span className="hidden lg:inline text-[11.5px] text-text-secondary flex-shrink-0">
           {getModelBadgeLabel(inst.model)}
         </span>
       )}
       {cost && (
         <Tooltip label="Estimated session cost (live)">
-          <span className="hidden lg:flex text-[9px] px-1.5 h-[16px] items-center rounded-md font-medium flex-shrink-0 bg-emerald-500/15 text-emerald-400 tabular-nums">
+          <span className="hidden lg:inline text-[11.5px] text-vcs-added tabular-nums flex-shrink-0">
             {cost}
           </span>
         </Tooltip>
@@ -147,7 +147,7 @@ export function SessionActions() {
   return (
     <>
     {/* Divides the session's identity (breadcrumb, branch) from its controls
-        inside the session tab. Rendered here so it disappears together with
+        on the shared line. Rendered here so it disappears together with
         the controls and never dangles on its own. */}
     <span data-session-divider className="w-px h-4 bg-seam-strong mx-1 flex-shrink-0" aria-hidden />
     <div className="toolbar-group h-8 px-0.5 gap-0.5">
