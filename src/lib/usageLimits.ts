@@ -13,13 +13,15 @@ export interface LimitWindow {
 }
 
 export interface LimitHit {
+  /** When the agent was refused, Unix milliseconds. */
+  at: number;
   /** Unix seconds; null when waiting does not lift the limit or the time is unknown. */
   resets_at: number | null;
   window_minutes: number | null;
 }
 
 export interface SessionLimits {
-  /** When the agent reported it, Unix milliseconds. */
+  /** When the agent reported `windows`, Unix milliseconds. */
   at: number;
   windows: LimitWindow[];
   hit: LimitHit | null;
@@ -56,13 +58,20 @@ export function accountReadings(sessions: LimitSession[], now: number): AccountR
     .filter((r) => r.windows.length > 0);
 }
 
-/** Sessions stopped at a limit that still applies. A newer quota report from
- *  another session of the same agent (credits added, plan upgraded) clears it. */
+/** Newer quota from another session shows the limit is gone (credits added,
+ *  plan upgraded). It must speak about the same window: Claude's quota says
+ *  nothing about its per-model limits. */
+function lifts(hit: LimitHit, agent: AgentKind, other: LimitSession): boolean {
+  if (other.agent !== agent || other.limits.at <= hit.at || other.limits.hit) return false;
+  if (hit.window_minutes === null) return agent === 'codex' && other.limits.windows.length > 0;
+  return other.limits.windows.some((w) => w.window_minutes === hit.window_minutes && w.used_percent < 100);
+}
+
+/** Sessions stopped at a limit that still applies. */
 export function limitedSessions(sessions: LimitSession[], now: number): LimitSession[] {
   return sessions.filter((s) => {
-    const { hit, at } = s.limits;
-    if (!hit || !isOpen(hit, now)) return false;
-    return !sessions.some((o) => o.agent === s.agent && o.limits.at > at && o.limits.windows.length > 0 && !o.limits.hit);
+    const { hit } = s.limits;
+    return !!hit && isOpen(hit, now) && !sessions.some((o) => lifts(hit, s.agent, o));
   });
 }
 
@@ -128,22 +137,23 @@ export function resumeBlocker(r: ScheduledResume, c: ResumeCheck, now: number): 
 }
 
 /**
- * True only when Codex's input box is on screen and empty. Its row starts
- * with `›`; an empty box shows a dimmed placeholder there. The lowest such row
- * is the live one (sent prompts above it use the same marker). Anything
- * unexpected counts as not empty, so a resume is never typed onto other text.
+ * True only when Codex's input box is on screen and empty: the cursor sits
+ * right after the lowest `›`, what follows is blank or the dimmed placeholder,
+ * and the row below is blank or the box's rule (a draft can start with an
+ * empty line). Anything unexpected counts as not empty, so a resume never
+ * wipes or joins the user's text. Layout checked against Codex 0.177.4.
  */
 export function codexInputEmpty(term: Terminal): boolean {
   const buf = term.buffer.active;
-  for (let y = buf.baseY + term.rows - 1; y >= buf.baseY; y--) {
-    const line = buf.getLine(y);
-    const text = line?.translateToString(true) ?? '';
-    if (!line || !/^\s*›/.test(text)) continue;
-    const marker = text.indexOf('›');
-    const rest = text.slice(marker + 1);
-    if (rest.trim() === '') return true;
-    const first = marker + 1 + rest.search(/\S/);
-    return !!line.getCell(first)?.isDim();
-  }
-  return false;
+  const text = (y: number) => buf.getLine(y)?.translateToString(true) ?? '';
+  let y = buf.baseY + term.rows - 1;
+  while (y >= buf.baseY && !/^\s*›/.test(text(y))) y--;
+  if (y < buf.baseY) return false;
+  const row = text(y);
+  const marker = row.indexOf('›');
+  if (buf.baseY + buf.cursorY !== y || buf.cursorX !== marker + 2) return false;
+  if (!/^\s*[─━]*\s*$/.test(text(y + 1))) return false;
+  const rest = row.slice(marker + 1);
+  if (rest.trim() === '') return true;
+  return !!buf.getLine(y)?.getCell(marker + 1 + rest.search(/\S/))?.isDim();
 }

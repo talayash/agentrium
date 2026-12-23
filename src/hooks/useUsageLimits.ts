@@ -15,6 +15,22 @@ export const LIMITS_POLL_MS = 5000;
 const CLOCK_MS = 30_000;
 export const RESUME_PROMPT = 'continue';
 
+/** Settings are persisted by whichever window changed them. Without this a
+ *  torn-off window would keep resuming after the feature was turned off. */
+const LIMIT_SETTINGS = ['usageLimitsEnabled', 'claudeQuotaEnabled'] as const;
+
+export function followLimitSettings(e: Pick<StorageEvent, 'key' | 'newValue'>): void {
+  if (e.key !== useAppStore.persist.getOptions().name || !e.newValue) return;
+  try {
+    const saved = JSON.parse(e.newValue)?.state ?? {};
+    const current = useAppStore.getState();
+    const changed = LIMIT_SETTINGS.filter((k) => typeof saved[k] === 'boolean' && saved[k] !== current[k]);
+    if (changed.length) useAppStore.setState(Object.fromEntries(changed.map((k) => [k, saved[k]])));
+  } catch {
+    // Not our JSON: keep this window's settings.
+  }
+}
+
 type Notify = (title: string, body: string) => Promise<void>;
 
 /** Send at most one due resume. The next due session goes on the next tick,
@@ -25,7 +41,7 @@ export async function runDueResume(notify: Notify, now = Date.now()): Promise<vo
   for (const [id, resume] of Object.entries(resumes)) {
     const terminal = terminals.get(id);
     if (!terminal) {
-      cancel(id); // closed, or moved to another window
+      cancel(id); // closed; a tab moved to another window takes its resume along
       continue;
     }
     if (!resumeDue(resume, now)) continue;
@@ -60,6 +76,11 @@ export async function runDueResume(notify: Notify, now = Date.now()): Promise<vo
 export function useUsageLimits(): void {
   const enabled = useAppStore((s) => s.usageLimitsEnabled);
   const { notify } = useNotification();
+
+  useEffect(() => {
+    window.addEventListener('storage', followLimitSettings);
+    return () => window.removeEventListener('storage', followLimitSettings);
+  }, []);
 
   useEffect(() => {
     if (!enabled) {

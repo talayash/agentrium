@@ -614,6 +614,15 @@ pub async fn create_terminal(
             .filter(|_| state.otel_port != 0)
             .map(|orchestration_id| (orchestration_id, state.otel_port));
         let view_mode = request.view_mode;
+        // Resolved before the terminals lock: it reads files and may ask a shell.
+        let status_line = if request.claude_quota && request.agent == crate::config::AgentKind::Claude {
+            let (cwd, env) = (request.working_directory.clone(), request.env_vars.clone());
+            tokio::task::spawn_blocking(move || crate::status_line::setting_for(&cwd, &env))
+                .await
+                .unwrap_or(None)
+        } else {
+            None
+        };
         let mut config = {
             let mut terminals = state.terminals.lock().await;
             terminals.create_terminal(
@@ -637,7 +646,7 @@ pub async fn create_terminal(
                 // the cost-tracking toggle.
                 (state.otel_port != 0).then_some(state.otel_port),
                 planner,
-                request.claude_quota,
+                status_line,
             )?
         };
         if view_mode != crate::terminal::ViewMode::Cli {

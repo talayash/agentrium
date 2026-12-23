@@ -97,8 +97,8 @@ When a Codex or Claude session stops at a limit, it is listed under **At usage
 limit** with the reset time and a **Hand off** button. Codex sessions also offer
 **Resume at ...**, which sends "continue" once after the reset. Nothing is sent
 if the session is busy, has unsent text, was used in the meantime, or the reset
-was over an hour ago. Agentrium must stay open, and closing the session or
-moving it to another window cancels the resume. Claude Code continues by itself
+was over an hour ago. Agentrium must stay open, and closing the session
+cancels the resume. Claude Code continues by itself
 after a reset, so it has no resume button. Quota is shown once per agent, so
 sessions signed in to different accounts share one reading.
 

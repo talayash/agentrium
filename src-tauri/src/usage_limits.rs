@@ -37,6 +37,8 @@ pub struct LimitWindow {
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct LimitHit {
+    /// When the refusal was recorded, Unix milliseconds.
+    pub at: i64,
     /// Unix seconds, or None when waiting does not lift the limit (credits
     /// used up) or the agent did not say.
     pub resets_at: Option<i64>,
@@ -46,7 +48,7 @@ pub struct LimitHit {
 /// What one session last reported about its account.
 #[derive(Serialize, Debug, Clone, PartialEq, Default)]
 pub struct SessionLimits {
-    /// When the agent reported it, Unix milliseconds.
+    /// When the agent reported `windows`, Unix milliseconds.
     pub at: i64,
     pub windows: Vec<LimitWindow>,
     /// Set while the session's newest turn ended on a usage limit.
@@ -81,14 +83,15 @@ fn codex_limits(v: &Value) -> Option<SessionLimits> {
     if windows.is_empty() && reached.is_none() {
         return None;
     }
+    let at = timestamp_ms(v);
     let exhausted = exhausted_window(&windows);
     let hit = match reached {
         // Waiting for a window does not bring back spent workspace credits.
-        Some(kind) if kind.contains("credits") => Some(LimitHit { resets_at: None, window_minutes: None }),
-        Some(_) => Some(hit_for(exhausted)),
-        None => exhausted.map(|w| hit_for(Some(w))),
+        Some(kind) if kind.contains("credits") => Some(hit_for(at, None)),
+        Some(_) => Some(hit_for(at, exhausted)),
+        None => exhausted.map(|w| hit_for(at, Some(w))),
     };
-    Some(SessionLimits { at: timestamp_ms(v), windows, hit })
+    Some(SessionLimits { at, windows, hit })
 }
 
 /// The used-up window that resets last: work resumes only after it.
@@ -99,8 +102,9 @@ fn exhausted_window(windows: &[LimitWindow]) -> Option<&LimitWindow> {
         .max_by_key(|w| w.resets_at.unwrap_or(i64::MAX))
 }
 
-fn hit_for(window: Option<&LimitWindow>) -> LimitHit {
+fn hit_for(at: i64, window: Option<&LimitWindow>) -> LimitHit {
     LimitHit {
+        at,
         resets_at: window.and_then(|w| w.resets_at),
         window_minutes: window.and_then(|w| w.window_minutes),
     }
@@ -109,7 +113,7 @@ fn hit_for(window: Option<&LimitWindow>) -> LimitHit {
 /// Newest limits in a Codex rollout. A `usage_limit_exceeded` error newer
 /// than the newest quota line marks that quota as hit.
 fn codex_limits_in(text: &str) -> Option<SessionLimits> {
-    let mut refused = false;
+    let mut refused_at = None;
     for line in text.lines().rev() {
         // Cheap filter: most lines are large and irrelevant.
         if !line.contains("rate_limits") && !line.contains("usage_limit_exceeded") {
@@ -122,13 +126,15 @@ fn codex_limits_in(text: &str) -> Option<SessionLimits> {
         let payload = v.get("payload");
         match payload.and_then(|p| p.get("type")).and_then(Value::as_str) {
             Some("error") => {
-                refused |= payload.and_then(|p| p.get("codex_error_info")).and_then(Value::as_str)
-                    == Some("usage_limit_exceeded");
+                let info = payload.and_then(|p| p.get("codex_error_info")).and_then(Value::as_str);
+                if info == Some("usage_limit_exceeded") && refused_at.is_none() {
+                    refused_at = Some(timestamp_ms(&v));
+                }
             }
             Some("token_count") => {
                 if let Some(mut limits) = codex_limits(&v) {
-                    if refused && limits.hit.is_none() {
-                        limits.hit = Some(hit_for(None));
+                    if let (Some(at), None) = (refused_at, &limits.hit) {
+                        limits.hit = Some(hit_for(at, None));
                     }
                     return Some(limits);
                 }
@@ -154,15 +160,16 @@ fn claude_limits_in(text: &str) -> Option<SessionLimits> {
         }
         let at = timestamp_ms(&v);
         if v.get("error").and_then(Value::as_str) == Some("rate_limit") {
-            // Without `quotaLimits` it is a plain 429 that Claude retries.
-            let quota = v.get("quotaLimits").filter(|q| q.is_object())?;
+            // Without `quotaLimits` it is a plain 429: it says nothing about
+            // the quota, so an earlier hit still stands.
+            let Some(quota) = v.get("quotaLimits").filter(|q| q.is_object()) else { continue };
             let window_minutes = match quota.get("rateLimitType").and_then(Value::as_str) {
                 Some("five_hour") => Some(FIVE_HOURS),
                 Some("seven_day") => Some(ONE_WEEK),
                 _ => None, // per-model and other limits
             };
             let resets_at = quota.get("resetsAt").and_then(Value::as_i64);
-            return Some(SessionLimits { at, windows: Vec::new(), hit: Some(LimitHit { resets_at, window_minutes }) });
+            return Some(SessionLimits { at, windows: Vec::new(), hit: Some(LimitHit { at, resets_at, window_minutes }) });
         }
         let model = v.get("message").and_then(|m| m.get("model")).and_then(Value::as_str);
         if model != Some("<synthetic>") {
@@ -206,11 +213,14 @@ fn cache() -> MutexGuard<'static, HashMap<String, Entry>> {
 /// status line reported. Blocking: call from `spawn_blocking`.
 pub fn limits_for_terminal(id: &str, agent: &AgentKind, session_id: &str, cwd: &str) -> Option<SessionLimits> {
     let limits = transcript_limits(id, agent, session_id, cwd);
-    let Some((at, windows)) = crate::status_line::reading_for(id) else { return limits };
-    let hit = limits.as_ref().and_then(|l| l.hit.clone());
-    // A hit keeps its own time, so newer quota elsewhere can still clear it.
-    let at = limits.filter(|l| l.hit.is_some()).map_or(at, |l| l.at);
-    Some(SessionLimits { at, windows, hit })
+    with_live_quota(limits, crate::status_line::reading_for(id))
+}
+
+/// The status line knows the quota, the transcript knows whether the last turn
+/// was refused.
+fn with_live_quota(limits: Option<SessionLimits>, live: Option<(i64, Vec<LimitWindow>)>) -> Option<SessionLimits> {
+    let Some((at, windows)) = live else { return limits };
+    Some(SessionLimits { at, windows, hit: limits.and_then(|l| l.hit) })
 }
 
 /// Re-read only when the transcript changed.
@@ -273,7 +283,7 @@ mod tests {
     #[test]
     fn codex_hit_waits_for_the_last_exhausted_window() {
         let l = limits_in(&codex(100.0, 40.0, r#""rate_limit_reached""#), &AgentKind::Codex).unwrap();
-        assert_eq!(l.hit, Some(LimitHit { resets_at: Some(1797271852), window_minutes: Some(300) }));
+        assert_eq!(l.hit, Some(LimitHit { at: 1797257661117, resets_at: Some(1797271852), window_minutes: Some(300) }));
         let both = limits_in(&codex(100.0, 100.0, "null"), &AgentKind::Codex).unwrap();
         assert_eq!(both.hit.unwrap().resets_at, Some(1797858652));
     }
@@ -281,7 +291,7 @@ mod tests {
     #[test]
     fn codex_spent_credits_have_no_reset_time() {
         let l = limits_in(&codex(100.0, 0.0, r#""workspace_member_credits_depleted""#), &AgentKind::Codex).unwrap();
-        assert_eq!(l.hit, Some(LimitHit { resets_at: None, window_minutes: None }));
+        assert_eq!(l.hit.unwrap().resets_at, None);
     }
 
     #[test]
@@ -308,7 +318,9 @@ mod tests {
     #[test]
     fn claude_hit_carries_the_reset_time() {
         let l = limits_in(CLAUDE_HIT, &AgentKind::Claude).unwrap();
-        assert_eq!(l.hit, Some(LimitHit { resets_at: Some(1795363200), window_minutes: Some(300) }));
+        let hit = l.hit.unwrap();
+        assert_eq!((hit.resets_at, hit.window_minutes), (Some(1795363200), Some(300)));
+        assert_eq!(hit.at, l.at);
     }
 
     #[test]
@@ -321,8 +333,19 @@ mod tests {
     fn claude_other_errors_and_subagents_do_not_hide_or_raise_a_hit() {
         let overloaded = r#"{"type":"assistant","isSidechain":false,"message":{"model":"<synthetic>"},"error":"server_error"}"#;
         assert!(limits_in(&format!("{CLAUDE_HIT}\n{overloaded}"), &AgentKind::Claude).unwrap().hit.is_some());
+        let plain_429 = r#"{"type":"assistant","isSidechain":false,"message":{"model":"<synthetic>"},"error":"rate_limit"}"#;
+        assert!(limits_in(&format!("{CLAUDE_HIT}\n{plain_429}"), &AgentKind::Claude).unwrap().hit.is_some());
         let sidechain = CLAUDE_HIT.replace("\"isSidechain\":false", "\"isSidechain\":true");
         assert_eq!(limits_in(&format!("{CLAUDE_REPLY}\n{sidechain}"), &AgentKind::Claude).unwrap().hit, None);
+    }
+
+    #[test]
+    fn live_quota_replaces_the_windows_and_keeps_the_hit() {
+        let hit = limits_in(CLAUDE_HIT, &AgentKind::Claude);
+        let window = LimitWindow { used_percent: 100.0, window_minutes: Some(300), resets_at: None };
+        let merged = with_live_quota(hit.clone(), Some((9, vec![window.clone()]))).unwrap();
+        assert_eq!((merged.at, merged.windows, merged.hit), (9, vec![window], hit.clone().unwrap().hit));
+        assert_eq!(with_live_quota(hit.clone(), None), hit);
     }
 
     #[test]

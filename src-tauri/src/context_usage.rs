@@ -80,7 +80,7 @@ pub struct LaunchConfig {
     pub env_vars: HashMap<String, String>,
 }
 
-pub(crate) fn user_claude_dir() -> Option<PathBuf> {
+fn user_claude_dir() -> Option<PathBuf> {
     if let Some(d) = present(std::env::var("CLAUDE_CONFIG_DIR").ok().as_deref()) {
         return Some(PathBuf::from(d));
     }

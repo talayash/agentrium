@@ -26,20 +26,27 @@ describe('accountReadings', () => {
 });
 
 describe('limitedSessions', () => {
-  const hit = { resets_at: inHours(2), window_minutes: 300 };
+  const hit = { at: NOW - 1000, resets_at: inHours(2), window_minutes: 300 };
   it('lists a hit until its reset passes', () => {
     const s = [session('a', 'codex', { hit })];
     expect(limitedSessions(s, NOW)).toHaveLength(1);
     expect(limitedSessions(s, NOW + 3 * 3600_000)).toHaveLength(0);
   });
   it('is cleared by newer quota from the same agent only', () => {
-    const a = session('a', 'codex', { at: NOW - 1000, hit });
+    const a = session('a', 'codex', { hit });
     expect(limitedSessions([a, session('b', 'codex', { windows: [win(5, 300, 4)] })], NOW)).toHaveLength(0);
     expect(limitedSessions([a, session('b', 'claude', { windows: [win(5, 300, 4)] })], NOW)).toEqual([a]);
   });
+  it('is not cleared by quota for another window, older data, or a model limit', () => {
+    const a = session('a', 'claude', { hit });
+    expect(limitedSessions([a, session('b', 'claude', { windows: [win(5, 10_080, 4)] })], NOW)).toEqual([a]);
+    expect(limitedSessions([a, session('b', 'claude', { at: NOW - 5000, windows: [win(60, 300, 2)] })], NOW)).toEqual([a]);
+    const model = session('m', 'claude', { hit: { ...hit, window_minutes: null } });
+    expect(limitedSessions([model, session('b', 'claude', { windows: [win(5, 300, 4)] })], NOW)).toEqual([model]);
+  });
   it('offers resume to Codex with a known reset only', () => {
     expect(canScheduleResume(session('a', 'codex', { hit }))).toBe(true);
-    expect(canScheduleResume(session('a', 'codex', { hit: { resets_at: null, window_minutes: null } }))).toBe(false);
+    expect(canScheduleResume(session('a', 'codex', { hit: { at: NOW, resets_at: null, window_minutes: null } }))).toBe(false);
     expect(canScheduleResume(session('a', 'claude', { hit }))).toBe(false);
   });
 });
@@ -68,19 +75,27 @@ describe('resumeBlocker', () => {
 });
 
 describe('codexInputEmpty', () => {
-  const screen = (rows: string[], dimRow = -1) => ({
+  // Rows as drawn by Codex 0.177.4.
+  const RULE = '─'.repeat(40);
+  const FOOTER = '  GPT medium · ~/repo';
+  const screen = (rows: string[], cursor: [number, number], dimRow = -1) => ({
     rows: rows.length,
-    buffer: { active: { baseY: 0, getLine: (y: number) => rows[y] === undefined ? undefined : ({
+    buffer: { active: { baseY: 0, cursorX: cursor[0], cursorY: cursor[1], getLine: (y: number) => rows[y] === undefined ? undefined : ({
       translateToString: () => rows[y], getCell: () => ({ isDim: () => (y === dimRow ? 1 : 0) }),
     }) } },
   }) as unknown as Terminal;
-  it('accepts a bare or placeholder prompt', () => {
-    expect(codexInputEmpty(screen(['› fix it', 'done', '›']))).toBe(true);
-    expect(codexInputEmpty(screen(['› Ask Codex to do anything', '  gpt'], 0))).toBe(true);
+  it('accepts an empty box, with or without the placeholder', () => {
+    expect(codexInputEmpty(screen(['› fix it', RULE, '›', RULE, FOOTER], [2, 2]))).toBe(true);
+    expect(codexInputEmpty(screen([RULE, '› Ask Codex to do anything', RULE, FOOTER], [2, 1], 1))).toBe(true);
   });
-  it('rejects typed text, menus and unknown screens', () => {
-    expect(codexInputEmpty(screen(['› my draft', '  gpt']))).toBe(false);
-    expect(codexInputEmpty(screen(['› 1. Yes', '  2. No']))).toBe(false);
-    expect(codexInputEmpty(screen(['$ ']))).toBe(false);
+  it('rejects drafts, including one that starts with an empty line', () => {
+    expect(codexInputEmpty(screen([RULE, '› my draft', RULE], [10, 1]))).toBe(false);
+    expect(codexInputEmpty(screen([RULE, '› my draft', RULE], [2, 1]))).toBe(false);
+    expect(codexInputEmpty(screen([RULE, '›', '  my draft', RULE], [10, 2]))).toBe(false);
+    expect(codexInputEmpty(screen([RULE, '›', '  my draft', RULE], [2, 1]))).toBe(false);
+  });
+  it('rejects menus and unknown screens', () => {
+    expect(codexInputEmpty(screen(['› 1. Update now', '  2. Skip'], [0, 1]))).toBe(false);
+    expect(codexInputEmpty(screen(['$ '], [2, 0]))).toBe(false);
   });
 });

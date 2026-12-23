@@ -681,8 +681,8 @@ impl TerminalManager {
         // Orchestrate mode: (orchestration id, receiver port) when this
         // terminal is a planner. Claude terminals only.
         planner: Option<(String, u16)>,
-        // Opt-in: read Claude's live quota through its status line.
-        claude_quota: bool,
+        // Opt-in quota relay (`status_line::setting_for`). Claude only.
+        status_line: Option<serde_json::Value>,
     ) -> Result<TerminalConfig, String> {
         let claude_args = split_flag_value_lines(claude_args);
         // Validate claude_args: reject any argument containing shell
@@ -778,12 +778,7 @@ impl TerminalManager {
         // file if this spawn fails before the terminal is registered.
         let mut status_relay_url = None;
         let hook_guard = question_hook_port_for(&spec.kind, &claude_args, question_hook_port)
-            .and_then(|port| {
-                let status_line = claude_quota
-                    .then(|| crate::status_line::setting_for(&working_directory, &safe_env_vars))
-                    .flatten();
-                crate::question_hook::prepare(&id, port, status_line)
-            })
+            .and_then(|port| crate::question_hook::prepare(&id, port, status_line))
             .map(|hook| {
                 spawn_args.extend(hook.args);
                 status_relay_url = hook.relay_url;
@@ -1885,7 +1880,7 @@ mod tests {
                 false,
                 None,
                 None,
-                false,
+                None,
             )
             .unwrap_err();
         assert!(crate::error_reporter::is_user_error(&err));

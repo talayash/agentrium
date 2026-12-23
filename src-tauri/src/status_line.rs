@@ -10,7 +10,8 @@
 //! - a settings file cannot be parsed;
 //! - the PROJECT defines a status line. Claude runs those only in a trusted
 //!   workspace, and passing one through `--settings` could skip that check;
-//! - Windows has no Git Bash, where Claude uses PowerShell instead.
+//! - Windows has no Git Bash, where Claude uses PowerShell instead;
+//! - the login shell cannot be asked for `CLAUDE_CONFIG_DIR` (macOS, Linux).
 
 use crate::usage_limits::LimitWindow;
 use serde_json::{json, Map, Value};
@@ -86,15 +87,52 @@ fn posix_shell_available() -> bool {
     true
 }
 
+/// `CLAUDE_CONFIG_DIR` as a new session will see it. `Err` when unknown.
+#[cfg(windows)]
+fn inherited_config_dir() -> Result<Option<String>, ()> {
+    Ok(std::env::var("CLAUDE_CONFIG_DIR").ok())
+}
+
+/// Sessions start through `$SHELL -lc`, whose profile files can set the
+/// variable while an app opened from Finder does not have it. Asked once.
+#[cfg(not(windows))]
+fn inherited_config_dir() -> Result<Option<String>, ()> {
+    static DIR: OnceLock<Result<Option<String>, ()>> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string());
+            let out = std::process::Command::new(shell)
+                .args(["-lc", "printf '\\n%s%s' '@@agentrium@@' \"$CLAUDE_CONFIG_DIR\""])
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .output();
+            let _ = tx.send(out);
+        });
+        let out = rx.recv_timeout(Duration::from_secs(3)).map_err(|_| ())?.map_err(|_| ())?;
+        let text = String::from_utf8(out.stdout).map_err(|_| ())?;
+        // Profile files may print before the marker.
+        let (_, dir) = text.rsplit_once("@@agentrium@@").ok_or(())?;
+        Ok(Some(dir.to_string()))
+    })
+    .clone()
+}
+
 /// The `statusLine` setting to add to a Claude session's `--settings` file.
+/// Blocking (files, and once a login shell): call from `spawn_blocking`.
 pub fn setting_for(cwd: &str, env_vars: &HashMap<String, String>) -> Option<Value> {
     if !posix_shell_available() {
         return None;
     }
     let exe = std::env::current_exe().ok()?;
-    let claude_dir = match env_vars.get("CLAUDE_CONFIG_DIR").filter(|d| !d.trim().is_empty()) {
+    let set = |d: &String| !d.trim().is_empty();
+    let configured = match env_vars.get("CLAUDE_CONFIG_DIR").filter(|d| set(d)) {
+        Some(d) => Some(d.clone()),
+        None => inherited_config_dir().ok()?.filter(set),
+    };
+    let claude_dir = match configured {
         Some(d) => PathBuf::from(d),
-        None => crate::context_usage::user_claude_dir()?,
+        None => directories::BaseDirs::new()?.home_dir().join(".claude"),
     };
     wrapped(exe.to_str()?, Path::new(cwd), &claude_dir)
 }
@@ -176,7 +214,12 @@ pub fn serve(url: &str, body: &str) -> u16 {
     let Ok(payload) = serde_json::from_str::<Value>(body) else { return 400 };
     let windows = windows_in(&payload);
     if !windows.is_empty() {
-        readings().insert(terminal_id, (chrono::Utc::now().timestamp_millis(), windows));
+        let mut readings = readings();
+        // Claude redraws with the quota of its last reply. Repeating an old
+        // number must not make it look newer than another session's.
+        if readings.get(&terminal_id).is_none_or(|(_, last)| *last != windows) {
+            readings.insert(terminal_id, (chrono::Utc::now().timestamp_millis(), windows));
+        }
     }
     204
 }
@@ -270,6 +313,43 @@ mod tests {
     #[test]
     fn serve_needs_a_valid_token() {
         assert_eq!(serve(&format!("{ROUTE}?terminal=nobody&token=x"), "{}"), 403);
+    }
+
+    #[test]
+    fn a_posted_quota_is_stored_and_a_repeat_keeps_its_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let line = json!({ "type": "command", "command": "x" });
+        let hook = crate::question_hook::prepare_in(dir.path(), "sl-T1", 4321, Some(line.clone()), cfg!(windows))
+            .expect("hook prepared");
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&hook.args[1]).unwrap()).unwrap();
+        assert_eq!(doc["statusLine"], line);
+        assert!(doc["hooks"]["PreToolUse"].is_array(), "the question hook is kept");
+
+        let relay = hook.relay_url.clone().unwrap();
+        let url = relay.strip_prefix("http://127.0.0.1:4321").unwrap();
+        assert!(is_route(url));
+        let body = |used: f64| json!({ "rate_limits": { "five_hour": { "used_percentage": used, "resets_at": 5 } } }).to_string();
+        assert_eq!(serve(url, &body(60.0)), 204);
+        readings().get_mut("sl-T1").unwrap().0 = 1;
+        serve(url, &body(60.0));
+        assert_eq!(reading_for("sl-T1").unwrap().0, 1, "same numbers are not newer");
+        serve(url, &body(61.0));
+        assert!(reading_for("sl-T1").unwrap().0 > 1);
+        drop(hook);
+        assert_eq!(serve(url, &body(62.0)), 403, "revoked with the session");
+    }
+
+    #[test]
+    fn post_delivers_the_body_to_a_local_server() {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let port = server.server_addr().to_ip().unwrap().port();
+        let sender = std::thread::spawn(move || post(&relay_url(port, "t", "k"), "{\"a\":1}"));
+        let mut request = server.recv_timeout(Duration::from_secs(5)).unwrap().expect("a request");
+        let mut body = String::new();
+        request.as_reader().read_to_string(&mut body).unwrap();
+        assert_eq!((request.url(), body.as_str()), ("/hooks/status-line?terminal=t&token=k", "{\"a\":1}"));
+        request.respond(tiny_http::Response::empty(204)).unwrap();
+        assert!(sender.join().unwrap().is_some());
     }
 
     #[test]

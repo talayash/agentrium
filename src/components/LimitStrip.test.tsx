@@ -3,14 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn().mockResolvedValue(null) }));
 import { LimitStrip } from './LimitStrip';
 import { LimitStatus } from './LimitStatus';
-import { runDueResume } from '../hooks/useUsageLimits';
+import { followLimitSettings, runDueResume } from '../hooks/useUsageLimits';
 import { useTerminalStore } from '../store/terminalStore';
 import { useUsageLimitStore } from '../store/usageLimitStore';
+import { useAppStore } from '../store/appStore';
 import { useToastStore } from '../store/toastStore';
 
 const emptyPrompt = {
   rows: 1,
-  buffer: { active: { baseY: 0, length: 1, getLine: () => ({ isWrapped: false, translateToString: () => '›', getCell: () => undefined }) } },
+  buffer: { active: { baseY: 0, cursorX: 2, cursorY: 0, length: 1, getLine: (y: number) => y > 0 ? undefined : ({ isWrapped: false, translateToString: () => '›', getCell: () => undefined }) } },
 };
 const terminal = (id: string, agent: string) => [id, {
   config: { id, label: `${agent} work`, nickname: null, profile_id: null, working_directory: '/r', claude_args: [], env_vars: {}, created_at: '', status: 'Running', color_tag: null, agent },
@@ -24,7 +25,7 @@ beforeEach(() => {
   send.mockClear();
   notify.mockClear();
   useToastStore.setState({ toasts: [] });
-  const hit = { resets_at: soon(), window_minutes: 300 };
+  const hit = { at: 1, resets_at: soon(), window_minutes: 300 };
   useTerminalStore.setState({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     terminals: new Map([terminal('x', 'codex'), terminal('c', 'claude')]) as any,
@@ -78,6 +79,16 @@ it('does nothing before the reset, and tells the user when it is blocked', async
   expect(send).not.toHaveBeenCalled();
   expect(notify).toHaveBeenCalledTimes(1);
   expect(useUsageLimitStore.getState().resumes).toEqual({});
+});
+
+it('follows the setting when another window turns it off', () => {
+  const key = useAppStore.persist.getOptions().name!;
+  useAppStore.setState({ usageLimitsEnabled: true });
+  followLimitSettings({ key: 'other', newValue: '{"state":{"usageLimitsEnabled":false}}' });
+  followLimitSettings({ key, newValue: 'broken' });
+  expect(useAppStore.getState().usageLimitsEnabled).toBe(true);
+  followLimitSettings({ key, newValue: '{"state":{"usageLimitsEnabled":false}}' });
+  expect(useAppStore.getState().usageLimitsEnabled).toBe(false);
 });
 
 it('forgets a resume when its session is closed', async () => {

@@ -493,6 +493,16 @@ describe('terminalStore - view mode', () => {
     return (call?.[1] as { request: Record<string, unknown> }).request;
   }
 
+  it('asks for the Claude quota relay only while both limit settings are on', async () => {
+    const { useAppStore } = await import('./appStore');
+    for (const [limits, quota, sent] of [[true, true, true], [false, true, false], [true, false, false]]) {
+      invokeMock.mockClear();
+      useAppStore.setState({ usageLimitsEnabled: limits, claudeQuotaEnabled: quota });
+      await useTerminalStore.getState().createTerminal('t', 'C:/tmp', [], {});
+      expect(createPayload().claude_quota).toBe(sent);
+    }
+  });
+
   it('createTerminal sends view_mode from the default', async () => {
     const { useAppStore } = await import('./appStore');
     useAppStore.setState({ defaultViewMode: 'mixed' });
