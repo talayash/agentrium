@@ -15,6 +15,12 @@
 import { writeText as tauriWriteText, readText as tauriReadText } from '@tauri-apps/plugin-clipboard-manager';
 import { reportError } from './errorReporter';
 
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: unknown;
+  }
+}
+
 // Every clipboard operation goes through one FIFO queue.
 //
 // Copies are routinely fire-and-forget (Ctrl+C, copy-on-select), so without
@@ -74,12 +80,20 @@ async function copyTextNow(text: string): Promise<boolean> {
 }
 
 async function readClipboardTextNow(): Promise<string> {
-  // Mirror of copyText: native first (immune to focus gating), web fallback.
   try {
     return (await tauriReadText()) ?? '';
-  } catch {
-    // Not under Tauri or IPC failed - fall through.
+  } catch (e) {
+    // Never fall through to the web API inside the app: WebView2 answers
+    // readText() with a permission prompt, and until someone answers it this
+    // read stays pending and blocks every later copy and paste in the queue.
+    if (window.__TAURI_INTERNALS__) {
+      const message = e instanceof Error ? e.message : String(e);
+      // An image, files or nothing at all on the clipboard: no text to paste.
+      if (message.includes('not available in the requested format')) return '';
+      throw new Error(message);
+    }
   }
+  // Plain browser during dev, where there is no IPC bridge.
   return navigator.clipboard.readText();
 }
 
