@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.47.1",
+    "date": "2026-12-24",
+    "features": [
+      { "title": "Fix bugs & performance" },
+      {
+        "title": "Copy keeps the text you selected",
+        "description": "Copying from a terminal now gives you the text you highlighted, even if the agent redrew the screen before you copied."
+      },
+      {
+        "title": "Paste no longer gets stuck",
+        "description": "Right-click Paste with an image on the clipboard no longer blocks later copies and pastes."
+      }
+    ]
+  },
+  {
     "version": "1.47.0",
     "date": "2026-12-23",
     "features": [
