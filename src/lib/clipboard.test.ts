@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A fake OS clipboard whose writes take a tick to land, so an unserialized
 // read would observe the *previous* value - the actual race this covers.
@@ -69,4 +69,45 @@ describe('clipboard ordering', () => {
     await expect(copyText('ok')).resolves.toBe(true);
     expect(osClipboard).toBe('ok');
   });
+});
+
+describe('reading when the clipboard holds no text', () => {
+  // arboard's ContentNotAvailable message, as it arrives over IPC.
+  const NO_TEXT =
+    'The clipboard contents were not available in the requested format or the clipboard is empty.';
+  // WebView2 answers with a permission prompt, so the promise never settles.
+  const webRead = vi.fn(() => new Promise<string>(() => {}));
+
+  const failNativeRead = async (error: string) => {
+    const mod = await import('@tauri-apps/plugin-clipboard-manager');
+    vi.mocked(mod.readText).mockRejectedValueOnce(error);
+  };
+
+  beforeEach(() => {
+    webRead.mockReset();
+    webRead.mockImplementation(() => new Promise<string>(() => {}));
+    vi.stubGlobal('navigator', { clipboard: { readText: webRead } });
+    vi.stubGlobal('__TAURI_INTERNALS__', {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads an image clipboard as empty text and keeps the queue moving', async () => {
+    await failNativeRead(NO_TEXT);
+    await expect(readClipboardText()).resolves.toBe('');
+    expect(webRead).not.toHaveBeenCalled();
+    await expect(copyText('after the image')).resolves.toBe(true);
+  }, 1000);
+
+  it('rejects on any other native failure instead of prompting', async () => {
+    await failNativeRead('The native clipboard is not accessible due to being held by another party.');
+    await expect(readClipboardText()).rejects.toThrow('held by another party');
+    expect(webRead).not.toHaveBeenCalled();
+  }, 1000);
+
+  it('still uses the web API in a plain browser', async () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', undefined);
+    webRead.mockResolvedValue('from the browser');
+    await failNativeRead('no IPC bridge');
+    await expect(readClipboardText()).resolves.toBe('from the browser');
+  }, 1000);
 });
