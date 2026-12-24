@@ -16,6 +16,7 @@ import { effectiveViewMode } from '../lib/viewMode';
 import { focusTerminalInput, inputGoesToPromptBar, promptBarFor } from '../lib/terminalFocus';
 import { resolveTerminalTheme } from '../lib/terminalThemes';
 import { copyText, readClipboardText } from '../lib/clipboard';
+import { trackSelectionText, type SelectionTextTracker } from '../lib/selectionText';
 import { reportInvokeFailure } from '../lib/errorReporter';
 import { openTerminalLink } from '../lib/terminalLinks';
 import { classifyPasteInput } from '../lib/pasteWarning';
@@ -79,6 +80,7 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
   // in the CAPTURE phase of mousedown - before any handler can clear it - and
   // the menu's Copy uses this snapshot instead of a (now-empty) live read.
   const menuSelectionRef = useRef<string>('');
+  const selectionTextRef = useRef<SelectionTextTracker | null>(null);
   // Narrow selector - only re-render when THIS terminal's instance changes,
   // not on every output-unread-set update for other terminals.
   const instance = useTerminalStore((s) => s.terminals.get(terminalId));
@@ -119,12 +121,12 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
   // key), which fire `contextmenu` with no preceding mousedown.
   const captureSelectionForMenu = useCallback((e: React.MouseEvent) => {
     if (e.button !== 2) return;
-    menuSelectionRef.current = terminalRef.current?.getSelection() ?? '';
+    menuSelectionRef.current = selectionTextRef.current?.get() ?? '';
   }, []);
 
   const openContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
-    const snapshot = menuSelectionRef.current || terminalRef.current?.getSelection() || '';
+    const snapshot = menuSelectionRef.current || selectionTextRef.current?.get() || '';
     menuSelectionRef.current = snapshot;
     setContextMenu({ x: e.clientX, y: e.clientY, hasSelection: snapshot.length > 0 });
   }, []);
@@ -231,6 +233,8 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     terminal.open(containerRef.current);
 
     const stopTrackingScreen = trackTerminalScreen(terminal);
+    const selectionText = trackSelectionText(terminal, containerRef.current);
+    selectionTextRef.current = selectionText;
     let fitFrame = 0;
     let disposed = false;
     let sentSize = '';
@@ -295,7 +299,7 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
     // was copied.
     const handleMouseUp = () => {
       if (useAppStore.getState().terminalCopyOnSelect && terminal.hasSelection()) {
-        copyText(terminal.getSelection());
+        copyText(selectionText.get());
       }
     };
     container.addEventListener('mouseup', handleMouseUp);
@@ -359,7 +363,7 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
           // copyText() falls back to execCommand when navigator.clipboard
           // rejects with "Document is not focused" - which happens in this
           // WebView2 window right after a canvas drag-select.
-          copyText(terminal.getSelection());
+          copyText(selectionText.get());
           terminal.clearSelection();
           return false; // Prevent xterm from sending \x03
         }
@@ -522,6 +526,8 @@ export function TerminalView({ terminalId, isVisible = true }: TerminalViewProps
       cancelAnimationFrame(fitFrame);
       scheduleFitRef.current = null;
       stopTrackingScreen();
+      selectionText.dispose();
+      selectionTextRef.current = null;
       resizeObserver.disconnect();
       terminal.textarea?.removeEventListener('blur', handleBlur);
       container.removeEventListener('mouseup', handleMouseUp);
